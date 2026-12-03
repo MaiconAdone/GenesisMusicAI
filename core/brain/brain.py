@@ -20,6 +20,7 @@ from core.reasoning.nl_parser import ParsedRequest, parse
 from engines.composer.composer import CompositionParams, compose
 from engines.critic.metrics import evaluate
 from engines.critic.score import SCORE_VERSION, CriticProfile, Score, score
+from engines.transformation.repair import smooth_leaps
 
 BRAIN_VERSION = "0.1.0"
 
@@ -29,6 +30,7 @@ class State(Enum):
     PLAN = "plan"
     GENERATE = "generate"
     EVALUATE = "evaluate"
+    REPAIR = "repair"
     SELECT = "select"
     RECORD = "record"
     DONE = "done"
@@ -38,7 +40,8 @@ TRANSITIONS: dict[State, set[State]] = {
     State.INTERPRET: {State.PLAN},
     State.PLAN: {State.GENERATE},
     State.GENERATE: {State.EVALUATE},
-    State.EVALUATE: {State.GENERATE, State.SELECT},
+    State.EVALUATE: {State.GENERATE, State.SELECT, State.REPAIR},
+    State.REPAIR: {State.EVALUATE},
     State.SELECT: {State.RECORD, State.DONE},
     State.RECORD: {State.DONE},
     State.DONE: set(),
@@ -54,6 +57,8 @@ class BrainConfig:
     explore_models: bool = True        # alternar modelos harmônicos/rítmicos disponíveis
     preference_min_n: int = 3          # avaliações mínimas por característica para influir
     preference_weight: float = 0.2
+    repair: bool = False               # reparo local do melhor candidato a cada rodada
+    repair_min_leap: int = 5
     profile: CriticProfile = field(default_factory=CriticProfile)
 
 
@@ -65,13 +70,16 @@ class Candidate:
     score: Score | None = None
     seconds: float = 0.0
     error: str | None = None
+    origin: str = "generate"           # "generate" | "repair:<índice de origem>"
+    repair: dict | None = None
 
     def summary(self) -> dict:
         s = self.score
         return {"index": self.index, "seed": self.params.seed,
                 "harmony_model": self.params.harmony_model,
                 "rhythm_model": self.params.rhythm_model, "seconds": round(self.seconds, 3),
-                "error": self.error,
+                "error": self.error, "origin": self.origin,
+                "repair_changes": None if self.repair is None else self.repair["changes"],
                 **({} if s is None else {"passes": s.passes_constraints, "total": s.total,
                                          "objective": s.objective, "preference": s.preference,
                                          "failed": list(s.failed_constraints),
@@ -165,6 +173,15 @@ class GenesisBrain:
         c.seconds = self.clock() - t
         return c
 
+    def _repair(self, src: Candidate, idx: int) -> Candidate:
+        """Transforma o candidato (reparo local) em vez de gerar outro do zero."""
+        t = self.clock()
+        g, rep = smooth_leaps(src.gmr, min_leap=self.cfg.repair_min_leap)
+        c = Candidate(idx, src.params, gmr=g if rep["applied"] else None,
+                      origin=f"repair:{src.index}", repair=rep)
+        c.seconds = self.clock() - t
+        return c
+
     def _evaluate(self, c: Candidate, prefs: dict | None) -> None:
         if c.gmr is None:
             return
@@ -213,6 +230,15 @@ class GenesisBrain:
             self._go(State.EVALUATE, round=rnd, evaluated=len(new),
                      best=None if best is None else best.index,
                      best_objective=None if best is None else best.score.objective)
+            if self.cfg.repair and best and best.origin == "generate" and stop != "time_budget":
+                rep = self._repair(best, len(cands))
+                self._go(State.REPAIR, source=best.index, changes=rep.repair["changes"])
+                if rep.repair["applied"]:
+                    self._evaluate(rep, prefs)
+                    cands.append(rep)
+                best = self._best(cands)
+                self._go(State.EVALUATE, round=rnd, evaluated=int(rep.repair["applied"]),
+                         best=best.index, best_objective=best.score.objective)
             if stop == "time_budget":
                 break
             if best and best.score.passes_constraints and \

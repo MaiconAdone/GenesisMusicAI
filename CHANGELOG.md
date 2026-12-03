@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0 — 2026-12-03
+- `engines/critic/validation.py` + `scripts/critic_validation.py`: Spearman (postos médios),
+  p-valor por permutação e IC bootstrap entre objetivo/componentes do Crítico e notas humanas;
+  status "insuficiente" abaixo de `min_n` (20). `GenesisMemory.rated()`.
+- `engines/transformation/repair.py`: `smooth_leaps` (reparo local de saltos em tempos fracos,
+  escala da região, id novo, original intacto; não se aplica com contramelodia).
+- Brain: estado REPAIR (`BrainConfig.repair`, `compose.py --brain --repair`), candidatos com
+  origem; desligado por padrão.
+- `brain_bench.py --suite repair`: reparo × regeneração com o mesmo orçamento. 168 testes.
+
 ## 0.11.0 — 2026-12-03
 - `core/brain/brain.py`: Genesis Brain v0.1 — máquina de estados explícita (INTERPRET → PLAN →
   GENERATE ⇄ EVALUATE → SELECT → RECORD → DONE) com transições validadas, trilha auditável,

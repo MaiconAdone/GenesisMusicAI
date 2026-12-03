@@ -34,12 +34,48 @@ def bootstrap_ci(xs: list[float], n: int = 2000) -> list[float]:
     return [round(means[int(0.025 * n)], 4), round(means[int(0.975 * n) - 1], 4)]
 
 
+def repair_suite(seeds: int) -> int:
+    """Mesmo orçamento de avaliações: 4 gerados + 1 reparo  ×  5 gerados (só seeds, 1 rodada)."""
+    rep_cfg = BrainConfig(candidates_per_round=4, max_rounds=1, time_budget_s=600,
+                          target_objective=2.0, explore_models=False, repair=True)
+    gen_cfg = BrainConfig(candidates_per_round=5, max_rounds=1, time_budget_s=600,
+                          target_objective=2.0, explore_models=False)
+    diffs, chose_repair, changes, gain_on_src = [], 0, [], []
+    for key, scale in KEYS:
+        for s in range(seeds):
+            p = CompositionParams(key=key, scale=scale, seed=s, drums=False)
+            a, b = GenesisBrain(rep_cfg).run(p), GenesisBrain(gen_cfg).run(p)
+            diffs.append(a.best.score.objective - b.best.score.objective)
+            rep = [c for c in a.candidates if c.origin.startswith("repair")]
+            if rep:
+                src = a.candidates[int(rep[0].origin.split(":")[1])]
+                gain_on_src.append(rep[0].score.objective - src.score.objective)
+                changes.append(rep[0].repair["changes"])
+            chose_repair += a.best.origin.startswith("repair")
+    res = {"requests": len(diffs), "budget": "5 avaliações por pedido",
+           "repair_minus_regenerate_mean": round(statistics.fmean(diffs), 4),
+           "ci95": bootstrap_ci(diffs),
+           "repair_chosen_fraction": round(chose_repair / len(diffs), 3),
+           "repair_gain_over_source_mean": round(statistics.fmean(gain_on_src), 4),
+           "repair_gain_over_source_ci95": bootstrap_ci(gain_on_src),
+           "repair_changes_mean": round(statistics.fmean(changes), 2)}
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+    out = ROOT / "outputs" / "experiments" / "brain_v0_2" / "repair_vs_regenerate.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+    print("relatório:", out)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--seeds", type=int, default=10)
     ap.add_argument("--candidates", type=int, default=4)
     ap.add_argument("--rounds", type=int, default=2)
+    ap.add_argument("--suite", default="selection", choices=["selection", "repair"])
     args = ap.parse_args()
+    if args.suite == "repair":
+        return repair_suite(args.seeds)
     report: dict = {"keys": [f"{k} {s}" for k, s in KEYS], "seeds": args.seeds, "modes": {}}
     for mode, explore in (("seeds_only", False), ("seeds+models", True)):
         cfg = BrainConfig(candidates_per_round=args.candidates, max_rounds=args.rounds,

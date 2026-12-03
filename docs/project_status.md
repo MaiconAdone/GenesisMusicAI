@@ -1,5 +1,23 @@
 # Status do projeto
 
+## 2026-12-03 — v0.12.0: validação do Crítico e reparo local
+- `pytest`: **168 passed**; `ruff`: limpo.
+- Avaliações humanas na memória: 6 (3 pares A/B de ritmo; tags `ab_rhythm_v2`, `chave_aberta` —
+  a chave foi aberta antes da avaliação, logo não são cegas).
+- Validação (`scripts/critic_validation.py`, registrada como experimento): objetivo do Crítico ×
+  nota geral, Spearman **ρ = −0,845**, p (permutação) = 0,068, n = 6 → **insuficiente**. O IC
+  bootstrap com n = 6 é degenerado e não deve ser lido. Componentes: repetição motívica −0,78,
+  tessitura −0,69, entropia +0,68, condução +0,29 (todos p > 0,13).
+  Leitura: nada é conclusivo, mas não há nenhum indício de que o Crítico acompanhe a preferência
+  desta pessoa avaliadora; por isso os pesos **não** foram ajustados e o Brain deve ser tratado
+  como seletor por preferências declaradas, não por qualidade percebida.
+- Reparo `smooth_leaps` (45 composições, 3 modos × 15 seeds): ~9,7 notas alteradas, graus
+  conjuntos +0,075, objetivo +0,002 em média (−0,074 a +0,115), restrições 45/45.
+- Reparo × regeneração, mesmo orçamento de 5 avaliações (50 pedidos,
+  `outputs/experiments/brain_v0_2/repair_vs_regenerate.json`): melhor objetivo +0,004 (IC 95%
+  0,001–0,007) a favor do reparo; o reparado vence em 36% dos pedidos, mas em média fica −0,011
+  (IC −0,018 a −0,003) abaixo da sua origem. Ganho marginal → `repair=False` por padrão.
+
 ## 2026-12-03 — v0.11.0: Genesis Brain v0.1
 - `pytest`: **161 passed**; `ruff`: limpo.
 - Testado: sequência de estados e transição inválida, determinismo, parada por alvo e por tempo

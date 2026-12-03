@@ -30,6 +30,7 @@
 10. ~~Ritmo com posição métrica e condicionamento harmônico; uso opcional no gerador de melodia.~~
     feito (v0.10.0). **Pendente do usuário:** ouvir e avaliar os pares de `outputs/ab/rhythm_v2/`.
 11. ~~Genesis Brain (Fase 5): orquestração com crítico no laço.~~ feito (v0.11.0, v0.1 determinístico).
-12. Validar o perfil do Crítico com avaliações humanas (correlação objetivo × nota) antes de
-    ajustar pesos; transformar candidatos (reparo local) em vez de só regerar.
+12. ~~Ferramenta de validação do Crítico e reparo local.~~ feito (v0.12.0). **Bloqueado por
+    dados:** com 6 avaliações o objetivo correlaciona *negativamente* com a nota (ρ = −0,85,
+    p = 0,07, insuficiente). Coletar ≥ 20 avaliações cegas antes de mexer nos pesos.
 13. Studio (Fase 7): interface local (piano roll, reprodução, avaliação) sobre a GMR.

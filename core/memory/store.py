@@ -204,6 +204,14 @@ class GenesisMemory:
                               f"VALUES ({', '.join('?' * len(cols))})", args)
             return int(cur.lastrowid)
 
+    def rated(self) -> list[dict]:
+        """Uma linha por avaliação, com as métricas e características da composição avaliada."""
+        with closing(self._connect()) as con:
+            rows = con.execute(
+                "SELECT e.*, c.metrics_json, c.features_json FROM evaluations e "
+                "JOIN compositions c ON c.id = e.composition_id ORDER BY e.id").fetchall()
+        return [_decode(dict(r)) for r in rows]
+
     def evaluations_for(self, composition_id: str) -> list[dict]:
         comp = self.get_composition(composition_id)
         if comp is None:

@@ -64,6 +64,7 @@ modelo (import tardio; PyTorch só é exigido nesse caso) e amostrar os ritmos d
 pedido (texto | CompositionParams)
   → INTERPRET (nl_parser) → PLAN (Resource Manager + variações determinísticas)
   → GENERATE (composer) ⇄ EVALUATE (critic.metrics + critic.score + preferências da memória)
+       ⇄ REPAIR (opcional: transformation.repair no melhor candidato da rodada)
   → SELECT (restrições > satisfação > objetivo+preferência; empate → menor índice)
   → RECORD (memória: composição + experimento) → DONE
 ```

@@ -54,6 +54,8 @@ def main() -> int:
     ap.add_argument("--candidates", type=int, default=4, help="candidatos por rodada (--brain)")
     ap.add_argument("--rounds", type=int, default=3, help="rodadas maximas (--brain)")
     ap.add_argument("--time-budget", type=float, default=60.0, help="segundos (--brain)")
+    ap.add_argument("--repair", action="store_true",
+                    help="reparo local do melhor candidato a cada rodada (--brain)")
     a = ap.parse_args()
 
     tracemalloc.start()
@@ -69,7 +71,7 @@ def main() -> int:
     brain_report = None
     if a.brain:
         cfg = BrainConfig(candidates_per_round=a.candidates, max_rounds=a.rounds,
-                          time_budget_s=a.time_budget)
+                          time_budget_s=a.time_budget, repair=a.repair)
         mem = None if a.no_memory else GenesisMemory(a.db)  # preferências humanas, se houver
         fix = tuple(k for k, default in (("harmony_model", "heuristic"), ("rhythm_model", "cells"))
                     if getattr(params, k) != default)  # flag explícita = escolha do usuário

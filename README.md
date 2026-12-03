@@ -1,6 +1,6 @@
 # Genesis Music AI
 
-IA musical neuro-simbólica local. Estado atual: **v0.11.0** — núcleo científico (Fase 1),
+IA musical neuro-simbólica local. Estado atual: **v0.12.0** — núcleo científico (Fase 1),
 compositor algorítmico determinístico (modulação, P/L/R, contramelodia), MusicXML/FLAC/MP3 e
 memória SQLite com avaliação humana. PyTorch CUDA (opcional, `setup.ps1 -Gpu`); primeiro modelo neural:
 Genesis Rhythm v2 (Transformer condicionado em métrica e harmonia; `--rhythm-model neural`).
@@ -34,12 +34,12 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/harmonic` | progressões funcionais (Markov), dominantes secundárias, SubV7 contextual |
 | `engines/melody` | motivos, sequência, inversão, retrógrado, aumentação, variação rítmica, realização |
 | `engines/tonal_navigation` | distância tonal, acordes-pivô, plano de modulação (pivô/direta) |
-| `engines/transformation` | reharmonização neo-riemanniana P/L/R |
+| `engines/transformation` | reharmonização neo-riemanniana P/L/R; reparo local de saltos (`repair.py`) |
 | `engines/counterpoint` | 1ª espécie: verificador de regras, cantus firmus, beam search (`scripts/counterpoint_lab.py`) |
 | `engines/composer` | forma com curva de tensão, 4 faixas (melodia, cordas, baixo, bateria) |
 | `engines/synthesis` | síntese própria NumPy; exportação MIDI (mido), WAV/FLAC/MP3/OGG (soundfile), stems e JSON |
 | `engines/notation` | MusicXML 4.0 próprio com grafia enarmônica pelo acorde e leitor de validação |
-| `engines/critic` | métricas objetivas (escala, notas de acorde, entropia, condução, restrições) |
+| `engines/critic` | métricas objetivas, pontuação configurável (`score.py`) e validação contra notas humanas (`validation.py`, `scripts/critic_validation.py`) |
 | `core/reasoning/nl_parser.py` | linguagem natural (PT/EN) → parâmetros de composição |
 | `core/memory` | memória SQLite: composições, avaliações humanas, experimentos, preferências agregadas |
 | `core/data` | leitor do POP909 (MIT): acordes, tonalidades, melodia; split por canção |

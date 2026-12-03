@@ -9,6 +9,10 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | Validação por Spearman + permutação; mínimo de 20 avaliações para agir | notas ordinais 1–5, poucas observações; permutação não supõe normalidade | Pearson, teste t | baixa potência com n pequeno |
+| 2026-12-03 | Não ajustar pesos do Crítico com 6 avaliações (ρ = −0,85) | evitar sobreajuste a ruído de uma pessoa e 3 seeds | refitar pesos agora | Crítico pode estar desalinhado até lá |
+| 2026-12-03 | Reparo só em tempos fracos, dentro da escala da região, sem contramelodia | preserva âncoras harmônicas e a validade do contraponto | reparar tudo e refazer contraponto | menos alcance |
+| 2026-12-03 | Reparo desligado por padrão | ganho marginal (+0,004) e piora média sobre a origem | ligado | — |
 | 2026-12-03 | Brain como máquina de estados própria (sem LangGraph) | fluxo linear com um laço; sem LLM; zero dependências; transições testáveis | LangGraph | reavaliar quando houver ramificação real/agentes LLM |
 | 2026-12-03 | Agentes = ferramentas sobre estado compartilhado | §12: "não exigir um LLM separado por agente" | um processo/LLM por agente | — |
 | 2026-12-03 | Restrições como portão; objetivo = média ponderada de preferências declaradas | violar pedido nunca compensa; pesos configuráveis e documentados | soma única | alvos heurísticos, não validados por ouvintes |
