@@ -2,11 +2,11 @@
 
 | Fase | Status |
 |---|---|
-| 0 — Diagnóstico e infraestrutura | **Parcial**: diagnóstico, venv, caches, Git, scripts. Falta PyTorch/CUDA e FFmpeg (aguardam autorização) |
+| 0 — Diagnóstico e infraestrutura | **Parcial**: diagnóstico, venv, caches, Git, scripts. PyTorch CUDA instalado (v0.7.0); FFmpeg dispensado (soundfile) |
 | 1 — Scientific Core | **Concluída v0.1** (PCs, intervalos, frequências, escalas, acordes, geometria, simetrias, quintas, trítono, Fourier, Lissajous, euclidianos; testada). Wavelets pendentes |
 | 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Faltam contraponto real, reharmonização P/L/R, arranjo, MusicXML |
 | 3 — Probabilística | Markov heurístico existe; falta aprender de corpus e baseline |
-| 4 — Modelos neurais | Não iniciada |
+| 4 — Modelos neurais | **Infraestrutura pronta**: PyTorch CUDA, VRAM medida; nenhum modelo |
 | 5 — Genesis Brain | Não iniciada |
 | 6 — Evolutiva | Não iniciada |
 | 7 — Studio | Não iniciada |
@@ -21,4 +21,8 @@
 5. ~~Exportação MusicXML e MP3/FLAC.~~ feito (v0.5.0) com escritor MusicXML próprio e soundfile (sem music21/FFmpeg).
 6. ~~Memória SQLite de composições e avaliações humanas.~~ feito (v0.6.0). Próximo passo natural:
    usar as avaliações para ajustar parâmetros (exige volume mínimo de avaliações reais).
-7. Instalar PyTorch CUDA e medir VRAM (Fase 4).
+7. ~~Instalar PyTorch CUDA e medir VRAM (Fase 4).~~ feito (v0.7.0): RTX 3060 Laptop 6 GB, ~4,9 GB
+   alocáveis.
+8. Baseline probabilístico (Fase 3): Markov de melodia/harmonia aprendido de corpus com licença
+   verificada — requer escolher e autorizar dataset.
+9. Primeiro modelo neural pequeno (Genesis Rhythm ~5M) comparado ao baseline.

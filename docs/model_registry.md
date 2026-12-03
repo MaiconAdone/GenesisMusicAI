@@ -7,5 +7,13 @@ Nenhum modelo neural treinado ou baixado até a v0.1.0. Modelos simbólicos em u
 | Markov funcional | cadeia de Markov 1ª ordem, pesos heurísticos | 0.1.0 | `engines/harmonic/progression.py` | não |
 | Gerador de motivos | amostragem ponderada de passos + células rítmicas | 0.1.0 | `engines/melody/motif.py` | não |
 
+Bibliotecas neurais instaladas (sem pesos pré-treinados):
+
+| Biblioteca | Versão | Licença | Uso |
+|---|---|---|---|
+| PyTorch | 2.11.0+cu128 | BSD-3-Clause | treino/inferência futuros (Fase 4) |
+
+Hardware medido: RTX 3060 Laptop, 6 GB (~4,9 GB alocáveis) — ver `docs/project_status.md`.
+
 Planejados (Fase 4): Genesis Melody (~10M), Harmony (~5M), Rhythm (~5M). Cada um exigirá model
 card, dataset versionado, VRAM medida e rollback.

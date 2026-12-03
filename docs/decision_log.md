@@ -9,6 +9,9 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | PyTorch 2.11 cu128 (autorizado pelo usuário) | driver 621 suporta CUDA 12.8; índice oficial estável | cu126, CPU-only | ~4 GB no venv |
+| 2026-12-03 | PyTorch como dependência opcional `neural` | núcleo simbólico funciona sem GPU; testes de CUDA são pulados | dependência obrigatória | — |
+| 2026-12-03 | Precisão padrão de treino futuro: bf16 | 27 TFLOPS medidos vs 7 em fp32 na RTX 3060; mesma faixa dinâmica do fp32 | fp16 + GradScaler | — |
 | 2026-12-03 | Memória em SQLite (stdlib), sem ORM | §18 pede SQLite primeiro; zero dependências; auditável | SQLAlchemy, arquivos JSON | migrações manuais (user_version) |
 | 2026-12-03 | Sem DELETE na memória | auditabilidade; avaliações são histórico | edição/exclusão | erros de digitação ficam registrados |
 | 2026-12-03 | Impressão digital da GMR exclui data, métricas e texto do pedido | detectar regressões: mesma seed/parâmetros/versão ⇒ mesmo hash | hash do JSON completo | — |

@@ -1,5 +1,16 @@
 # Status do projeto
 
+## 2026-12-03 — v0.7.0: PyTorch CUDA e VRAM medida
+- `pytest`: **122 passed** (0 pulados: CUDA disponível); `ruff`: limpo.
+- PyTorch 2.11.0+cu128, cuDNN 9.19, ~4,1 GB em `.venv`. Driver NVIDIA 621.24.
+- GPU: RTX 3060 Laptop, capability 8.6, 30 SMs, 6143 MiB total, **5130 MiB livres** (resto usado
+  por outros programas do Windows), **maior bloco único alocável 4864 MiB**.
+- Multiplicação 4096×4096 (`outputs/diagnostics/gpu.json`): CPU fp32 0,39 TFLOPS; GPU fp32 7,18;
+  fp16 27,29; bf16 27,31 TFLOPS (≈70× a CPU). Pico de VRAM 264 MiB (fp32).
+- Consequência: orçamento realista ≈ 4–4,5 GB → modelos de até dezenas de milhões de parâmetros
+  com treino em bf16; modelos grandes de áudio inviáveis localmente.
+- Limitação: medições de um único processo, com outros programas ocupando ~1 GB de VRAM.
+
 ## 2026-12-03 — v0.6.0: memória SQLite e avaliação humana
 - `pytest`: **118 passed**; `ruff`: limpo.
 - Testado: idempotência do registro, prefixo de id (ambíguo é rejeitado), impressão digital igual

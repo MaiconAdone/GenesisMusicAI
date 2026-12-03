@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — 2026-12-03
+- PyTorch 2.11.0+cu128 instalado no `.venv` (dependência opcional `neural`; `setup.ps1 -Gpu`).
+- `core/hardware/device.py`: `select_device`, `gpu_info` (VRAM total/livre), `benchmark_matmul`
+  (TFLOPS e pico de VRAM medidos), `max_allocatable_mib`.
+- `scripts/gpu_check.py`: relatório em `outputs/diagnostics/gpu.json`.
+- `tests/unit/test_hardware.py` (testes de CUDA pulados se não houver GPU). 122 testes.
+
 ## 0.6.0 — 2026-12-03
 - `core/memory/store.py`: memória persistente SQLite (`memory/genesis.db`, schema v1 via
   `PRAGMA user_version`, chaves estrangeiras ativas, sem exclusões):
