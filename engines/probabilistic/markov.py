@@ -58,6 +58,41 @@ class MarkovChain:
         return sum(sum(c.values()) for c in self.counts.values())
 
 
+class ContextMarkov:
+    """Markov com contexto arbitrário: P(x_i | key(item, i)), Lidstone sobre `vocab`.
+
+    `key(item, i)` deve usar apenas informação disponível antes de x_i (ex.: x_{i-k..i-1} e
+    condições da nota i). Permite baselines condicionados (posição métrica, harmonia).
+    """
+
+    def __init__(self, key: Callable[[object, int], Hashable], vocab: Sequence[Token],
+                 alpha: float = 0.1, target: Callable[[object], Sequence[Token]] = lambda s: s):
+        if alpha <= 0:
+            raise ValueError("alpha > 0")
+        self.key, self.vocab, self.alpha, self.target = key, list(vocab), alpha, target
+        self.counts: dict[Hashable, Counter] = defaultdict(Counter)
+
+    def fit(self, items: Sequence[object]) -> ContextMarkov:
+        for it in items:
+            for i, x in enumerate(self.target(it)):
+                self.counts[self.key(it, i)][x] += 1
+        return self
+
+    def prob_at(self, item: object, i: int) -> float:
+        c = self.counts.get(self.key(item, i))
+        total = sum(c.values()) if c else 0
+        x = self.target(item)[i]
+        return ((c[x] if c else 0) + self.alpha) / (total + self.alpha * len(self.vocab))
+
+    def cross_entropy(self, items: Sequence[object], from_pos: int) -> tuple[float, int]:
+        total, n = 0.0, 0
+        for it in items:
+            for i in range(from_pos, len(self.target(it))):
+                total -= math.log2(self.prob_at(it, i))
+                n += 1
+        return total / n, n
+
+
 ProbFn = Callable[[Sequence[Token], Token], float]
 
 

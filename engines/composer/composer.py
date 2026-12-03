@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import random
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
 from engines.counterpoint import species as cpt
@@ -69,6 +70,32 @@ class CompositionParams:
     counterpoint: bool = False  # contramelodia de 1a especie (minimas) abaixo da melodia
     counterpoint_range: tuple[int, int] = (48, 67)
     harmony_model: str = "heuristic"  # "heuristic" (FUNCTIONAL_MARKOV) | "pop909" (aprendido)
+    rhythm_model: str = "cells"  # "cells" (6 celulas fixas) | "neural" (Genesis Rhythm v2)
+    rhythm_checkpoint: str = "checkpoints/rhythm/genesis_rhythm_v2_small_cond.pt"
+    rhythm_temperature: float = 1.0
+
+
+def _neural_cells(p: CompositionParams) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """Ritmos dos dois motivos (1 compasso cada) amostrados na CPU (determinístico por seed).
+    PyTorch e o checkpoint só são exigidos quando rhythm_model == "neural"."""
+    from engines.neural import rhythm_model as rm  # import tardio: torch é opcional
+
+    path = Path(p.rhythm_checkpoint)
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[2] / path
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} ausente — rode scripts/train_rhythm.py")
+    model, _ = rm.load(path, "cpu")
+    bars = rm.sample_bars(model, 8, seed=p.seed + 104729, chord_every=16,
+                          temperature=p.rhythm_temperature)
+    # um motivo precisa de >= 3 ataques para ser desenvolvido (sequência, inversão, retrógrado)
+    usable = [tuple(t / 4 for t in bar) for bar in bars if len(bar) >= MIN_MOTIF_NOTES]
+    if len(usable) < 2:
+        raise RuntimeError("Genesis Rhythm não gerou 2 compassos com >= 3 notas em 8 tentativas")
+    return usable[0], usable[1]
+
+
+MIN_MOTIF_NOTES = 3
 
 
 def timbre_for(program: int, role: str) -> str:
@@ -100,8 +127,11 @@ def compose(p: CompositionParams) -> GMR:
     chord_events: list[ChordEvent] = []
     sections: list[Section] = []
 
-    base_motif = mel.generate_motif(rng, bpb)
-    secondary_motif = mel.generate_motif(rng, bpb)
+    if p.rhythm_model not in ("cells", "neural"):
+        raise ValueError(f"rhythm_model desconhecido: {p.rhythm_model!r}")
+    cells = _neural_cells(p) if p.rhythm_model == "neural" else (None, None)
+    base_motif = mel.generate_motif(rng, bpb, cells[0])
+    secondary_motif = mel.generate_motif(rng, bpb, cells[1])
     voicing = [57, 60, 64, 67]  # vozes iniciais (serao reconduzidas)
     bar = 0
 
@@ -207,6 +237,8 @@ def compose(p: CompositionParams) -> GMR:
 
     key_name = f"{NOTE_NAMES[tonic]} {p.scale}"
     model_tag = "" if p.harmony_model == "heuristic" else f"|{p.harmony_model}"  # ids antigos estáveis
+    if p.rhythm_model != "cells":
+        model_tag += f"|rhythm:{p.rhythm_model}"
     pid = hashlib.sha1(f"{p.title}|{p.seed}|{COMPOSER_VERSION}{model_tag}".encode()).hexdigest()[:12]
     params = asdict(p)
     constraints: dict = {"key": key_name, "bpm": p.bpm, "bars": bar}

@@ -1,9 +1,9 @@
 # Genesis Music AI
 
-IA musical neuro-simbólica local. Estado atual: **v0.9.0** — núcleo científico (Fase 1),
+IA musical neuro-simbólica local. Estado atual: **v0.10.0** — núcleo científico (Fase 1),
 compositor algorítmico determinístico (modulação, P/L/R, contramelodia), MusicXML/FLAC/MP3 e
 memória SQLite com avaliação humana. PyTorch CUDA (opcional, `setup.ps1 -Gpu`); primeiro modelo neural:
-Genesis Rhythm v1 (Transformer, `scripts/train_rhythm.py`).
+Genesis Rhythm v2 (Transformer condicionado em métrica e harmonia; `--rhythm-model neural`).
 
 ## Uso rápido (PowerShell)
 ```powershell
@@ -44,7 +44,7 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `core/memory` | memória SQLite: composições, avaliações humanas, experimentos, preferências agregadas |
 | `core/data` | leitor do POP909 (MIT): acordes, tonalidades, melodia; split por canção |
 | `engines/probabilistic` | Markov aprendido (Lidstone), tokenização, `scripts/train_markov.py`; `--harmony-model pop909` |
-| `engines/neural` | Genesis Rhythm v1: Transformer causal de ritmo (PyTorch), treino bf16, avaliação em bits/token |
+| `engines/neural` | Genesis Rhythm v1/v2: Transformer causal de ritmo (PyTorch), condicionado em métrica e harmonia; `scripts/train_rhythm.py`, A/B cego em `scripts/ab_rhythm.py` |
 | `core/hardware` | seleção de dispositivo, VRAM e benchmark medido (`scripts/gpu_check.py`) |
 | `core/gmr` | Genesis Musical Representation v0.2.0 (Pydantic) |
 

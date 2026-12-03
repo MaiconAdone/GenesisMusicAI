@@ -32,10 +32,18 @@ RHYTHM_CELLS: tuple[tuple[float, ...], ...] = (
 )
 
 
-def generate_motif(rng: random.Random, beats: float = 4.0) -> Motif:
-    """Motivo de 1 compasso: celula ritmica + contorno com predominio de graus conjuntos."""
-    cells = [c for c in RHYTHM_CELLS if abs(sum(c) - beats) < 1e-9]
-    durs = rng.choice(cells)
+def generate_motif(rng: random.Random, beats: float = 4.0,
+                   durations: tuple[float, ...] | None = None) -> Motif:
+    """Motivo de 1 compasso: celula ritmica + contorno com predominio de graus conjuntos.
+
+    `durations` substitui a celula fixa (ex.: ritmo amostrado do Genesis Rhythm v2)."""
+    if durations is not None:
+        if abs(sum(durations) - beats) > 1e-9 or any(d <= 0 for d in durations):
+            raise ValueError("durations deve somar `beats` com valores positivos")
+        durs = tuple(durations)
+    else:
+        cells = [c for c in RHYTHM_CELLS if abs(sum(c) - beats) < 1e-9]
+        durs = rng.choice(cells)
     steps = [0]
     for _ in range(len(durs) - 1):
         step = rng.choices([-2, -1, 1, 2, 3, -3, 4], weights=[2, 5, 5, 2, 1, 1, 1])[0]

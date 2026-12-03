@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0 — 2026-12-03
+- POP909: tempos fortes (`beat_midi.txt`) e trocas de acorde convertidos para tempos do MIDI
+  (`seconds_to_beats`).
+- Tokens `rhythm_phrases`: IOI + posição métrica + distância até a próxima troca de acorde.
+- `ContextMarkov`: Markov com contexto arbitrário (baselines condicionados).
+- Genesis Rhythm v2 (`conditioned=True`): small_cond 1,462 bits/token vs melhor Markov
+  condicionado 1,761 (Δ 0,299, IC 95% 0,273–0,324). `sample_bars` com máscara de barra.
+- Compositor: `rhythm_model="cells"|"neural"` (`--rhythm-model`), motivos com ≥ 3 notas;
+  padrão inalterado. Memória agrega por `rhythm_model`.
+- `scripts/ab_rhythm.py`: pares A/B cegos para avaliação humana. 151 testes.
+
 ## 0.9.0 — 2026-12-03
 - Primeiro modelo neural: `engines/neural/rhythm_model.py` (Genesis Rhythm v1, Transformer causal;
   treino bf16, early stopping, avaliação por janela deslizante, amostragem com seed, checkpoint

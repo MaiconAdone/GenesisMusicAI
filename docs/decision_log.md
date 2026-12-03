@@ -9,6 +9,11 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | Condições do ritmo = posição métrica + distância até a troca de acorde da nota atual | conhecidas antes do próximo ataque no compositor (harmonia vem antes da melodia) | acorde atual, duração | otimismo pelas anotações do POP909 |
+| 2026-12-03 | Baseline condicionado (`ContextMarkov`) antes de afirmar ganho neural | o v1 só parecia melhor por ignorar a métrica | comparar só com Markov puro | — |
+| 2026-12-03 | small_cond (0,44M) como padrão do `rhythm_model="neural"` | 1,46 vs 1,43 bits do base com 1/11 dos parâmetros; amostragem rápida na CPU | base_cond | — |
+| 2026-12-03 | Máscara de barra na amostragem e ≥ 3 notas por motivo | compassos completos; motivos desenvolvíveis | rejeitar a posteriori | menos variedade de motivos longos |
+| 2026-12-03 | A/B cego com ordem sorteada por seed e chave separada | evitar viés do avaliador | avaliação aberta | — |
 | 2026-12-03 | Ritmo como IOI em semicolcheias (1..16) | ~99% dos IOIs exatos na grade; vocabulário pequeno e comparável ao Markov | duração+pausa, grade 48 | perde tercinas |
 | 2026-12-03 | Transformer causal com early stopping na validação | baseline neural padrão; detecta sobreajuste | LSTM/GRU | — |
 | 2026-12-03 | Comparar no mesmo conjunto de tokens com bootstrap pareado por frase | evita afirmar melhoria sem evidência | só perplexidade pontual | — |

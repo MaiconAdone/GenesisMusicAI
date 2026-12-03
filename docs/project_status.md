@@ -1,5 +1,21 @@
 # Status do projeto
 
+## 2026-12-03 — v0.10.0: Genesis Rhythm v2 (métrica + harmonia) no compositor
+- `pytest`: **151 passed**; `ruff`: limpo.
+- Dados: tempos das linhas de `beat_midi.txt` = tempos do MIDI em 907/909 canções; 95% dos
+  compassos com 4 tempos; posição métrica consistente com os IOIs em 98,1% das transições.
+- Teste (28.216 tokens), bits/token: Markov 4 1,823; melhor Markov condicionado (ordem 2 +
+  posição) **1,761**; Transformer v1 1,787; **small_cond 1,462**; base_cond 1,429.
+- Bootstrap pareado: melhor Markov cond. − small_cond = 0,299 (IC 95% 0,273–0,324); Markov 2+pos −
+  v1 = −0,026 (−0,057–0,004): o v1 não superava um Markov que conhece a posição métrica.
+- Compositor (`--rhythm-model neural`): 200 seeds → 172 células distintas em 400 motivos, 3–12
+  notas; restrições do crítico satisfeitas (testado). Um primeiro teste mostrou 9/80 motivos de
+  nota única → regra de ≥ 3 notas por motivo.
+- A/B cego gerado: `outputs/ab/rhythm_v2/par_{1,2,3}/{A,B}.mp3` (Dó maior, 100 BPM, seeds 1–3),
+  registrado na memória; **0 avaliações humanas até agora**.
+- Limitações: ver `docs/model_cards/genesis_rhythm_v2.md` (fronteiras de acorde anotadas sobre a
+  mesma gravação; 3/4 e 6/8 tratados como 4/4; sem ablação posição-só).
+
 ## 2026-12-03 — v0.9.0: Genesis Rhythm v1 (primeiro modelo neural)
 - `pytest`: **147 passed**; `ruff`: limpo.
 - Tarefa: próximo IOI da melodia (semicolcheias 1..16), POP909, mesmo split da v0.8.

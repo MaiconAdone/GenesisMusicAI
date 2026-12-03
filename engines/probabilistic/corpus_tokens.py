@@ -8,8 +8,10 @@ Melodia: intervalo em semitons (±12, saturado) e duração quantizada; pausa lo
 
 from __future__ import annotations
 
+import bisect
 import itertools
 import math
+from dataclasses import dataclass
 
 from core.data.pop909 import QUALITY_MAP, Song
 
@@ -95,6 +97,51 @@ def rhythm_sequences(song: Song) -> list[list[int]]:
     """Por frase (≥ 3 notas): tokens IOI entre ataques consecutivos."""
     return [[ioi_token(b.start - a.start) for a, b in itertools.pairwise(ph)]
             for ph in phrases(song) if len(ph) >= 3]
+
+
+BAR_POSITIONS = 16  # semicolcheias num compasso 4/4
+CHORD_DIST_MAX = 16  # semicolcheias até a próxima troca de acorde (16 = ≥ 1 compasso ou nenhuma)
+
+
+def bar_position(beat: float, downbeats: list[float]) -> int:
+    """Posição métrica (semicolcheia 0..15) do ataque, a partir do último tempo forte anotado.
+    Antes do primeiro tempo forte, extrapola compassos de 4 tempos para trás."""
+    i = bisect.bisect_right(downbeats, beat + 1e-6) - 1
+    if i >= 0:
+        ref = downbeats[i]
+    elif downbeats:
+        ref = downbeats[0] - 4 * math.ceil((downbeats[0] - beat) / 4)
+    else:
+        ref = 0.0
+    return round((beat - ref) * 4) % BAR_POSITIONS
+
+
+def chord_distance(beat: float, chord_onsets: list[float]) -> int:
+    """Semicolcheias até a próxima troca de acorde estritamente depois do ataque (saturado)."""
+    i = bisect.bisect_right(chord_onsets, beat + 1e-6)
+    if i >= len(chord_onsets):
+        return CHORD_DIST_MAX
+    return max(0, min(CHORD_DIST_MAX, round((chord_onsets[i] - beat) * 4)))
+
+
+@dataclass(frozen=True)
+class RhythmPhrase:
+    """Alvo iois[i] = IOI da nota i à i+1; condições pos/chord_dist são da nota i (causal)."""
+    iois: list[int]
+    pos: list[int]
+    chord_dist: list[int]
+
+
+def rhythm_phrases(song: Song) -> list[RhythmPhrase]:
+    out = []
+    for ph in phrases(song):
+        if len(ph) < 3:
+            continue
+        out.append(RhythmPhrase(
+            [ioi_token(b.start - a.start) for a, b in itertools.pairwise(ph)],
+            [bar_position(n.start, song.downbeats) for n in ph[:-1]],
+            [chord_distance(n.start, song.chord_onsets) for n in ph[:-1]]))
+    return out
 
 
 def melody_sequences(song: Song) -> list[tuple[list[int], list[float]]]:

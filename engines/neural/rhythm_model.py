@@ -1,7 +1,9 @@
-"""Genesis Rhythm v1: Transformer causal pequeno sobre tokens de ritmo (IOI em semicolcheias).
+"""Genesis Rhythm: Transformer causal pequeno sobre tokens de ritmo (IOI em semicolcheias).
 
-Entrada: [BOS, t1, …, t(n-1)] → prevê t1…tn. Avaliação em bits/token, comparável aos modelos de
-Markov (mesmos tokens, mesmas posições). Requer PyTorch (dependência opcional `neural`).
+v1: entrada [BOS, t1, …, t(n-1)] → prevê t1…tn.
+v2 (`conditioned=True`): soma à entrada da nota i a posição métrica (0..15) e a distância até a
+próxima troca de acorde (0..16) da nota i — informações conhecidas antes do próximo ataque.
+Avaliação em bits/token, comparável aos modelos de Markov. Requer PyTorch (extra `neural`).
 """
 
 from __future__ import annotations
@@ -16,9 +18,11 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-MODEL_VERSION = "1"
+MODEL_VERSION = "2"
 BOS = 0
 IGNORE = -100
+BAR_POSITIONS = 16
+CHORD_DIST = 17  # 0..16
 
 
 @dataclass(frozen=True)
@@ -30,6 +34,23 @@ class RhythmConfig:
     d_ff: int = 1024
     dropout: float = 0.1
     max_len: int = 256
+    conditioned: bool = False
+
+
+@dataclass(frozen=True)
+class Item:
+    """Uma frase: alvos iois; pos/chord_dist (opcionais) da nota que antecede cada alvo."""
+    iois: Sequence[int]
+    pos: Sequence[int] | None = None
+    chord_dist: Sequence[int] | None = None
+
+
+def as_item(x) -> Item:
+    if isinstance(x, Item):
+        return x
+    if hasattr(x, "iois"):
+        return Item(list(x.iois), list(x.pos), list(x.chord_dist))
+    return Item(list(x))
 
 
 class RhythmTransformer(nn.Module):
@@ -38,6 +59,9 @@ class RhythmTransformer(nn.Module):
         self.cfg = cfg
         self.tok = nn.Embedding(cfg.vocab + 1, cfg.d_model)
         self.pos = nn.Embedding(cfg.max_len, cfg.d_model)
+        if cfg.conditioned:
+            self.bar = nn.Embedding(BAR_POSITIONS, cfg.d_model)
+            self.chord = nn.Embedding(CHORD_DIST, cfg.d_model)
         layer = nn.TransformerEncoderLayer(cfg.d_model, cfg.n_heads, cfg.d_ff, cfg.dropout,
                                            activation="gelu", batch_first=True, norm_first=True)
         self.blocks = nn.TransformerEncoder(layer, cfg.n_layers, enable_nested_tensor=False)
@@ -45,12 +69,17 @@ class RhythmTransformer(nn.Module):
         self.head = nn.Linear(cfg.d_model, cfg.vocab)  # classe k ↔ token k+1
         self.drop = nn.Dropout(cfg.dropout)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, bar: torch.Tensor | None = None,
+                chord: torch.Tensor | None = None) -> torch.Tensor:
         n = x.shape[1]
         if n > self.cfg.max_len:
             raise ValueError(f"sequência {n} > max_len {self.cfg.max_len}")
-        pos = torch.arange(n, device=x.device)
-        h = self.drop(self.tok(x) + self.pos(pos))
+        h = self.tok(x) + self.pos(torch.arange(n, device=x.device))
+        if self.cfg.conditioned:
+            if bar is None or chord is None:
+                raise ValueError("modelo condicionado exige bar e chord")
+            h = h + self.bar(bar) + self.chord(chord)
+        h = self.drop(h)
         mask = nn.Transformer.generate_square_subsequent_mask(n, device=x.device)
         h = self.blocks(h, mask=mask, is_causal=True)
         return self.head(self.norm(h))
@@ -60,53 +89,71 @@ def n_params(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters())
 
 
-def training_windows(seqs: Sequence[Sequence[int]], max_len: int) -> list[tuple[list[int], list[int]]]:
-    """(entrada, alvo) por janela; frases longas viram janelas consecutivas sem sobreposição."""
+def _rows(item: Item) -> tuple[list[int], list[int], list[int], list[int]]:
+    """(entrada, alvo, bar, chord) completos da frase."""
+    n = len(item.iois)
+    inp = [BOS, *item.iois[:-1]]
+    bar = list(item.pos) if item.pos is not None else [0] * n
+    ch = list(item.chord_dist) if item.chord_dist is not None else [0] * n
+    return inp, list(item.iois), bar, ch
+
+
+def training_windows(seqs, max_len: int) -> list[tuple[list[int], ...]]:
+    """(entrada, alvo, bar, chord) por janela; frases longas viram janelas sem sobreposição."""
     out = []
     for s in seqs:
-        inp = [BOS, *s[:-1]]
-        for k in range(0, len(s), max_len):
-            out.append((inp[k:k + max_len], list(s[k:k + max_len])))
+        rows = _rows(as_item(s))
+        for k in range(0, len(rows[1]), max_len):
+            out.append(tuple(r[k:k + max_len] for r in rows))
     return out
 
 
-def _batch(windows, device) -> tuple[torch.Tensor, torch.Tensor]:
-    n = max(len(i) for i, _ in windows)
+def _batch(windows, device):
+    n = max(len(w[0]) for w in windows)
     x = torch.full((len(windows), n), BOS, dtype=torch.long)
     y = torch.full((len(windows), n), IGNORE, dtype=torch.long)
-    for r, (i, t) in enumerate(windows):
+    bar = torch.zeros((len(windows), n), dtype=torch.long)
+    ch = torch.zeros((len(windows), n), dtype=torch.long)
+    for r, (i, t, b, c) in enumerate(windows):
         x[r, :len(i)] = torch.tensor(i)
         y[r, :len(t)] = torch.tensor(t) - 1
-    return x.to(device), y.to(device)
+        bar[r, :len(b)] = torch.tensor(b)
+        ch[r, :len(c)] = torch.tensor(c)
+    return x.to(device), y.to(device), bar.to(device), ch.to(device)
+
+
+def _forward(model, x, bar, ch):
+    return model(x, bar, ch) if model.cfg.conditioned else model(x)
 
 
 @torch.no_grad()
-def sequence_log2probs(model: RhythmTransformer, seq: Sequence[int], device: str) -> list[float]:
+def sequence_log2probs(model: RhythmTransformer, seq, device: str) -> list[float]:
     """log2 P(t_i | contexto) para cada posição; contexto limitado a max_len (janela deslizante
     com passo max_len/2: cada posição usa ≥ max_len/2 tokens anteriores quando existem)."""
     model.eval()
     L = model.cfg.max_len
     half = L // 2
-    inp = [BOS, *seq[:-1]]
+    inp, tgt, bar, ch = _rows(as_item(seq))
     out: list[float] = []
     st = 0
-    while len(out) < len(seq):
+    while len(out) < len(tgt):
         # janela st cobre [st, st+L); é dona de [st, st+L) se st == 0, senão de [st+half, st+L)
-        x = torch.tensor([inp[st:st + L]], device=device)
-        logp = F.log_softmax(model(x).float(), dim=-1)[0] / math.log(2)
-        tgt = torch.tensor(seq[st:st + L], device=device) - 1
-        lp = logp.gather(1, tgt[:, None])[:, 0].tolist()
+        def win(r, st=st):
+            return torch.tensor([r[st:st + L]], device=device)
+        logp = F.log_softmax(_forward(model, win(inp), win(bar), win(ch)).float(), -1)[0]
+        t = torch.tensor(tgt[st:st + L], device=device) - 1
+        lp = (logp.gather(1, t[:, None])[:, 0] / math.log(2)).tolist()
         out.extend(lp[0 if st == 0 else half:])
-        st += half if st or len(seq) > L else L
+        st += half if st or len(tgt) > L else L
     return out
 
 
-def evaluate_bits(model: RhythmTransformer, seqs: Sequence[Sequence[int]], device: str,
+def evaluate_bits(model: RhythmTransformer, seqs, device: str,
                   from_pos: int = 0) -> tuple[float, int]:
     total, n = 0.0, 0
     for s in seqs:
         lp = sequence_log2probs(model, s, device)
-        for i in range(from_pos, len(s)):
+        for i in range(from_pos, len(lp)):
             total -= lp[i]
             n += 1
     return total / n, n
@@ -146,9 +193,9 @@ def train(model: RhythmTransformer, train_seqs, valid_seqs, device: str, seed: i
         order = torch.randperm(len(windows), generator=gen).tolist()
         tl, tn = 0.0, 0
         for b in range(0, len(order), batch_size):
-            x, y = _batch([windows[i] for i in order[b:b + batch_size]], device)
+            x, y, bar, ch = _batch([windows[i] for i in order[b:b + batch_size]], device)
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=cuda):
-                logits = model(x)
+                logits = _forward(model, x, bar, ch)
             loss = F.cross_entropy(logits.float().reshape(-1, model.cfg.vocab), y.reshape(-1),
                                    ignore_index=IGNORE)
             opt.zero_grad(set_to_none=True)
@@ -178,16 +225,53 @@ def train(model: RhythmTransformer, train_seqs, valid_seqs, device: str, seed: i
 @torch.no_grad()
 def sample(model: RhythmTransformer, n: int, seed: int, device: str = "cpu",
            prefix: Sequence[int] = (), temperature: float = 1.0) -> list[int]:
-    """Amostra n tokens (determinístico na CPU para a mesma seed)."""
+    """Amostra n tokens de um modelo não condicionado (determinístico na CPU por seed)."""
+    if model.cfg.conditioned:
+        raise ValueError("use sample_bars para modelos condicionados")
     model.eval().to(device)
     gen = torch.Generator(device=device).manual_seed(seed)
     seq = list(prefix)
     for _ in range(n):
         ctx = [BOS, *seq][-model.cfg.max_len:]
         logits = model(torch.tensor([ctx], device=device))[0, -1].float() / temperature
-        k = torch.multinomial(F.softmax(logits, -1), 1, generator=gen).item()
-        seq.append(k + 1)
+        seq.append(torch.multinomial(F.softmax(logits, -1), 1, generator=gen).item() + 1)
     return seq[len(prefix):]
+
+
+@torch.no_grad()
+def sample_bars(model: RhythmTransformer, bars: int, seed: int, chord_every: int = 16,
+                temperature: float = 1.0, device: str = "cpu") -> list[list[int]]:
+    """Ritmo de `bars` compassos 4/4 (IOIs em semicolcheias), cada compasso somando exatamente 16.
+
+    Começa no tempo 1; a condição harmônica supõe troca de acorde a cada `chord_every`
+    semicolcheias. Tokens que ultrapassariam o fim do compasso recebem probabilidade zero
+    (amostragem com máscara), de modo que nenhuma nota atravessa a barra.
+    """
+    if not model.cfg.conditioned:
+        raise ValueError("sample_bars exige modelo condicionado (v2)")
+    model.eval().to(device)
+    gen = torch.Generator(device=device).manual_seed(seed)
+    toks, bar_pos, ch, out = [], [], [], []
+    t = 0
+    for _ in range(bars):
+        cur: list[int] = []
+        while sum(cur) < 16:
+            p = t % 16
+            bar_pos.append(p)
+            ch.append(min(16, chord_every - (t % chord_every)))
+            ctx = slice(-model.cfg.max_len, None)
+            x = torch.tensor([[BOS, *toks][ctx]], device=device)
+            b = torch.tensor([bar_pos[ctx]], device=device)
+            c = torch.tensor([ch[ctx]], device=device)
+            logits = model(x, b, c)[0, -1].float() / temperature
+            room = 16 - sum(cur)
+            logits[room:] = -math.inf  # classe k ↔ token k+1 ≤ room
+            k = torch.multinomial(F.softmax(logits, -1), 1, generator=gen).item() + 1
+            cur.append(k)
+            toks.append(k)
+            t += k
+        out.append(cur)
+    return out
 
 
 def save(model: RhythmTransformer, path: Path, meta: dict) -> None:
@@ -198,6 +282,6 @@ def save(model: RhythmTransformer, path: Path, meta: dict) -> None:
 
 def load(path: Path, device: str = "cpu") -> tuple[RhythmTransformer, dict]:
     ck = torch.load(path, map_location=device, weights_only=True)
-    model = RhythmTransformer(RhythmConfig(**ck["config"]))
+    model = RhythmTransformer(RhythmConfig(**ck["config"]))  # v1 não tem 'conditioned' → False
     model.load_state_dict(ck["state_dict"])
     return model.to(device).eval(), ck["meta"]

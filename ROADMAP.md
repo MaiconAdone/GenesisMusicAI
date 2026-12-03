@@ -6,7 +6,7 @@
 | 1 — Scientific Core | **Concluída v0.1** (PCs, intervalos, frequências, escalas, acordes, geometria, simetrias, quintas, trítono, Fourier, Lissajous, euclidianos; testada). Wavelets pendentes |
 | 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Faltam contraponto real, reharmonização P/L/R, arranjo, MusicXML |
 | 3 — Probabilística | **Baseline v0.8**: Markov aprendido do POP909 (harmonia integrada; melodia avaliada) |
-| 4 — Modelos neurais | **Iniciada**: Genesis Rhythm v1 treinado e avaliado (não integrado ao compositor) |
+| 4 — Modelos neurais | **Em andamento**: Genesis Rhythm v2 condicionado, integrado ao compositor (opcional) |
 | 5 — Genesis Brain | Não iniciada |
 | 6 — Evolutiva | Não iniciada |
 | 7 — Studio | Não iniciada |
@@ -27,6 +27,6 @@
    Pendente: usar o Markov melódico aprendido no gerador de motivos; corpus além do pop.
 9. ~~Primeiro modelo neural pequeno (Genesis Rhythm ~5M) comparado ao baseline.~~ feito (v0.9.0):
    ganho pequeno e significativo sobre Markov 4; 4,8M sobreajusta, 0,43M basta.
-10. Ritmo com posição métrica e condicionamento harmônico; usar o modelo no gerador de melodia
-    (opcional, avaliado por ouvintes via `scripts/memory.py rate`).
+10. ~~Ritmo com posição métrica e condicionamento harmônico; uso opcional no gerador de melodia.~~
+    feito (v0.10.0). **Pendente do usuário:** ouvir e avaliar os pares de `outputs/ab/rhythm_v2/`.
 11. Genesis Brain (Fase 5): orquestração de motores por agente com crítico no laço.

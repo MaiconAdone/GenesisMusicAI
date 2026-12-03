@@ -92,6 +92,8 @@ class Song:
     keys: list[KeySeg]
     chords: list[ChordSeg]
     melody: list[MelNote] = field(default_factory=list)
+    downbeats: list[float] = field(default_factory=list)  # tempos (beats) dos tempos fortes
+    chord_onsets: list[float] = field(default_factory=list)  # início (beats) de cada troca de acorde
 
     def key_at(self, t: float) -> KeySeg:
         """Região tonal que contém t (s); fora das regiões, a mais próxima."""
@@ -135,6 +137,12 @@ def tick_to_seconds(tick: int, tmap: list[tuple[int, float, int]], tpb: int) -> 
     return base[1] + (tick - base[0]) / tpb * base[2] / 1e6
 
 
+def seconds_to_beats(sec: float, tmap: list[tuple[int, float, int]], tpb: int) -> float:
+    """Inversa de tick_to_seconds, em tempos (beats) do MIDI."""
+    base = max((e for e in tmap if e[1] <= sec), key=lambda e: e[1], default=tmap[0])
+    return base[0] / tpb + (sec - base[1]) * 1e6 / base[2]
+
+
 def _melody(mid: mido.MidiFile) -> tuple[list[MelNote], float]:
     tmap = _tempo_map(mid)
     spb = tmap[0][2] / 1e6
@@ -171,7 +179,16 @@ def load_song(folder: Path) -> Song:
               for r in _read_table(folder / "chord_midi.txt")]
     mid = mido.MidiFile(folder / f"{sid}.mid")
     melody, spb = _melody(mid)
-    return Song(sid, mid.ticks_per_beat, spb, keys, chords, melody)
+    tmap, tpb = _tempo_map(mid), mid.ticks_per_beat
+    downbeats = [round(seconds_to_beats(float(r[0]), tmap, tpb), 3)
+                 for r in _read_table(folder / "beat_midi.txt") if float(r[2]) == 1.0]
+    onsets, prev = [], object()
+    for c in chords:  # só trocas reais (rótulos consecutivos iguais não contam)
+        lab = c.chord.raw if c.chord else "N"
+        if lab != prev:
+            onsets.append(round(seconds_to_beats(c.start, tmap, tpb), 3))
+        prev = lab
+    return Song(sid, tpb, spb, keys, chords, melody, downbeats, onsets)
 
 
 def song_ids(root: Path = DEFAULT_ROOT) -> list[str]:
