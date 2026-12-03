@@ -9,7 +9,7 @@
 | 4 — Modelos neurais | **Em andamento**: Genesis Rhythm v2 condicionado, integrado ao compositor (opcional) |
 | 5 — Genesis Brain | **Iniciada v0.1**: máquina de estados, Crítico/Recursos/Memória como agentes-ferramenta; sem LangGraph |
 | 6 — Evolutiva | Não iniciada |
-| 7 — Studio | **Iniciada v0.1** (v0.13.0): API local + interface com biblioteca, compor, piano roll, reprodução sincronizada, avaliação e painel. Faltam edição, waveform, comparação A/B cega na interface |
+| 7 — Studio | **Iniciada v0.1** (v0.13.0): API local + interface com biblioteca, compor, piano roll, reprodução sincronizada, avaliação e painel; A/B cego na interface (v0.14.0). Faltam edição e waveform |
 | 8 — Produção avançada | Não iniciada |
 | 9 — Evolução | Não iniciada |
 
