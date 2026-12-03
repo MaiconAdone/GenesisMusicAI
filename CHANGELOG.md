@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0 — 2026-12-03
+- `engines/counterpoint/second.py`: contraponto de 2ª espécie (2:1) — verificador (tempo forte
+  consonante, dissonância só como nota de passagem por grau conjunto na mesma direção, sem 5as/8as
+  paralelas consecutivas nem entre tempos fortes; no modo estrito início perfeito, cláusula vera,
+  fim na tônica, sem nota repetida/uníssono interno/5ª-8ª direta) e busca em feixe por seed.
+- Compositor: `counterpoint_species` (1 = mínimas, padrão; 2 = semínimas contra a melodia real,
+  incluindo a nota que soa no tempo fraco). Parâmetro omitido quando 1 (ids e impressões digitais
+  antigos inalterados); id novo quando 2.
+- Crítico: reverifica a 2ª espécie (com acordes vigentes) e informa `passing_tones`.
+- Parser 0.4.0: "contraponto de 2ª espécie" / "second species". `counterpoint_lab.py --species 2`.
+  200 testes.
 ## 0.14.0 — 2026-12-03
 - `core/evaluation/blind_ab.py`: sessões A/B cegas — plano determinístico (`random.Random(seed)`:
   tonalidade, seed e ordem A/B por par), um fator por sessão (`rhythm_model`, `harmony_model`),

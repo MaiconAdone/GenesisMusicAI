@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
+from engines.counterpoint import second as cpt2
 from engines.counterpoint import species as cpt
 from engines.harmonic import progression as harm
 from engines.melody import motif as mel
@@ -67,8 +68,9 @@ class CompositionParams:
     drums: bool = True
     modulation: tuple[str, str] | None = None  # (tonica, escala) alvo, aplicada na secao B
     plr_reharm_prob: float = 0.3  # reharmonizacao P/L/R na reexposicao (A2)
-    counterpoint: bool = False  # contramelodia de 1a especie (minimas) abaixo da melodia
+    counterpoint: bool = False  # contramelodia abaixo da melodia
     counterpoint_range: tuple[int, int] = (48, 67)
+    counterpoint_species: int = 1  # 1: minimas (nota contra nota); 2: seminimas (2 contra 1)
     harmony_model: str = "heuristic"  # "heuristic" (FUNCTIONAL_MARKOV) | "pop909" (aprendido)
     rhythm_model: str = "cells"  # "cells" (6 celulas fixas) | "neural" (Genesis Rhythm v2)
     rhythm_checkpoint: str = "checkpoints/rhythm/genesis_rhythm_v2_small_cond.pt"
@@ -147,6 +149,8 @@ def compose(p: CompositionParams) -> GMR:
 
     if p.rhythm_model not in ("cells", "neural"):
         raise ValueError(f"rhythm_model desconhecido: {p.rhythm_model!r}")
+    if p.counterpoint_species not in (1, 2):
+        raise ValueError(f"counterpoint_species deve ser 1 ou 2: {p.counterpoint_species!r}")
     cells = _neural_cells(p) if p.rhythm_model == "neural" else (None, None)
     base_motif = mel.generate_motif(rng, bpb, cells[0])
     secondary_motif = mel.generate_motif(rng, bpb, cells[1])
@@ -257,8 +261,13 @@ def compose(p: CompositionParams) -> GMR:
     model_tag = "" if p.harmony_model == "heuristic" else f"|{p.harmony_model}"  # ids antigos estáveis
     if p.rhythm_model != "cells":
         model_tag += f"|rhythm:{p.rhythm_model}"
+    if p.counterpoint and p.counterpoint_species != 1:
+        model_tag += f"|cp_species:{p.counterpoint_species}"
     pid = hashlib.sha1(f"{p.title}|{p.seed}|{COMPOSER_VERSION}{model_tag}".encode()).hexdigest()[:12]
     params = asdict(p)
+    if p.counterpoint_species == 1:
+        # padrão omitido: parâmetros e impressões digitais (gmr_sha256) de composições antigas iguais
+        del params["counterpoint_species"]
     constraints: dict = {"key": key_name, "bpm": p.bpm, "bars": bar}
     if new_scale is not None:
         constraints["modulation"] = f"{NOTE_NAMES[new_scale.tonic]} {new_scale.name}"
@@ -292,17 +301,23 @@ def compose(p: CompositionParams) -> GMR:
 
 def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], chords: list[ChordEvent],
                    regions: list[KeyRegion], sections: list[Section]) -> tuple[list[Note], dict]:
-    """Contramelodia em 1a especie (uma minima a cada 2 tempos) abaixo da melodia.
+    """Contramelodia abaixo da melodia: 1a especie (uma minima a cada 2 tempos) ou 2a especie
+    (duas seminimas por ponto; o tempo fraco dissonante so como nota de passagem).
 
-    O 'cantus' e a nota da melodia que soa em cada ponto; segmentos contiguos dentro de cada secao
-    sao resolvidos por beam search (modo free) com preferencia por notas do acorde vigente.
+    O 'cantus' e a nota da melodia que soa em cada ponto (na 2a especie, tambem no tempo fraco);
+    segmentos contiguos dentro de cada secao sao resolvidos por beam search (modo free) com
+    preferencia por notas do acorde vigente.
     RNG proprio (seed + 7919) para nao alterar as demais camadas quando ativado.
     """
     rng = random.Random(p.seed + 7919)
     low, high = p.counterpoint_range
     step = 2.0
     out: list[Note] = []
-    report = {"segments": 0, "solved": 0, "points": 0, "engine": cpt.ENGINE_VERSION}
+    species = p.counterpoint_species
+    engine = cpt.ENGINE_VERSION if species == 1 else cpt2.ENGINE_VERSION
+    report = {"segments": 0, "solved": 0, "points": 0, "engine": engine}
+    if species != 1:  # chave ausente = 1a especie (mantem identicos os relatorios antigos)
+        report["species"] = species
 
     def sounding(t: float, notes: list[Note] = melody) -> int | None:
         for n in notes:
@@ -325,9 +340,13 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
             if m is not None:
                 seg.append((t, m))
             elif seg:
-                bass_line = [sounding(tt, bass) for tt, _ in seg]
-                out += _solve_segment(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high, s.tension,
-                                      report, bass_line)
+                if species == 2:
+                    out += _solve_segment_2(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high,
+                                            s.tension, report, sounding, bass)
+                else:
+                    bass_line = [sounding(tt, bass) for tt, _ in seg]
+                    out += _solve_segment(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high,
+                                          s.tension, report, bass_line)
                 seg = []
             t += step
     return out, report
@@ -357,6 +376,42 @@ def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_
     report["points"] += len(cp)
     vel = int(50 + 40 * tension)
     return [_note(m, t, 2.0 * 0.95, vel) for (t, _), m in zip(seg, cp)]
+
+
+def _solve_segment_2(seg, scale, chord_pcs, rng, low, high, tension, report, sounding, bass) -> list[Note]:
+    """2a especie: posicoes em t (forte) e t+1 (fraco) para cada ponto, exceto o ultimo (minima)."""
+    if len(seg) < 2:
+        return []
+    report["segments"] += 1
+    cf = [m for _, m in seg]
+    times: list[float] = []
+    for t, _ in seg[:-1]:
+        times += [t, t + 1.0]
+    times.append(seg[-1][0])
+    # voz dada no tempo fraco: a nota da melodia que soa em t+1 (se houver pausa, a do tempo forte)
+    cf_weak = [m if (w := sounding(t + 1.0)) is None else w for t, m in seg[:-1]]
+    line = cpt2.flatten(cf, cf_weak)
+    pcs = [chord_pcs(t) for t in times]
+    bass_line = [sounding(t, bass) for t in times]
+    hi_lim = min(high, min(line) - 3)
+    lo_lim = max(low, max(line) - 24)
+    if hi_lim - lo_lim < 7:
+        lo_lim = hi_lim - 7
+    cp = None
+    for beam, widen in ((24, 0), (96, 0), (400, 7)):
+        cp = cpt2.beam_second_species(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
+                                      high=hi_lim, cf_weak=cf_weak, chord_pcs=pcs, beam=beam,
+                                      avoid_parallels_with=[bass_line])
+        if cp is not None:
+            break
+    if cp is None:
+        return []
+    report["solved"] += 1
+    report["points"] += len(cp)
+    vel = int(50 + 40 * tension)
+    durs = [1.0] * (len(cp) - 1) + [2.0]
+    return [_note(m, t, d * 0.95, vel - (6 if i % 2 else 0))
+            for i, (t, m, d) in enumerate(zip(times, cp, durs))]
 
 
 def _add_region(regions: list[KeyRegion], start: int, bars: int, s: Scale, kind: str | None) -> None:

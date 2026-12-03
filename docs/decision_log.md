@@ -63,3 +63,7 @@
 | 2026-12-03 | API só em 127.0.0.1, sem autenticação | uso local de uma pessoa | auth/CORS | não expor em rede |
 | 2026-12-03 | A/B cego: chave só no servidor (tabela ab_sessions), peças ocultas até o fim, revelação só após o último par | revelar por par enviesaria os pares seguintes; avaliações não cegas já contaminaram o primeiro A/B | revelar por par; chave em arquivo | seed da sessão permite reconstruir a ordem |
 | 2026-12-03 | Teste do sinal exato para a preferência A/B | não paramétrico, n pequeno, uma avaliadora | Wilcoxon, Bradley-Terry | baixa potência com < 10 pares |
+| 2026-12-03 | 2ª espécie na contramelodia contra a nota real da melodia em cada semínima (tempo fraco incluído) | a melodia do compositor muda dentro da mínima; cantus fixo ignoraria o que soa | manter cantus fixo por mínima | mais restrições por segmento |
+| 2026-12-03 | Na 2ª espécie livre, nota fora do acorde no tempo fraco tem tratamento de passagem | coerência com a harmonia (baixo/cordas), não só com a melodia | só dissonância contra a melodia | menos variedade no tempo fraco |
+| 2026-12-03 | Cadência estrita em modo menor admite o 6º grau elevado | sem ele não existe 5ª–6ª→8ª acima do 2º grau em menor harmônica (0/30 soluções) | proibir a cadência acima | — |
+| 2026-12-03 | `counterpoint_species` omitido dos parâmetros quando 1; GMR_VERSION inalterada | parâmetros/impressões digitais antigos idênticos; o formato da GMR não muda | gravar sempre | campo opcional em parameters |

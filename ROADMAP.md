@@ -4,7 +4,7 @@
 |---|---|
 | 0 — Diagnóstico e infraestrutura | **Parcial**: diagnóstico, venv, caches, Git, scripts. PyTorch CUDA instalado (v0.7.0); FFmpeg dispensado (soundfile) |
 | 1 — Scientific Core | **Concluída v0.1** (PCs, intervalos, frequências, escalas, acordes, geometria, simetrias, quintas, trítono, Fourier, Lissajous, euclidianos; testada). Wavelets pendentes |
-| 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Faltam contraponto real, reharmonização P/L/R, arranjo, MusicXML |
+| 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Contraponto de 1ª e 2ª espécies, P/L/R, MusicXML feitos; faltam 3ª–5ª espécies e arranjo |
 | 3 — Probabilística | **Baseline v0.8**: Markov aprendido do POP909 (harmonia integrada; melodia avaliada) |
 | 4 — Modelos neurais | **Em andamento**: Genesis Rhythm v2 condicionado, integrado ao compositor (opcional) |
 | 5 — Genesis Brain | **Iniciada v0.1**: máquina de estados, Crítico/Recursos/Memória como agentes-ferramenta; sem LangGraph |
@@ -38,4 +38,6 @@
 14. ~~Studio: sessão de A/B cego na interface (sorteio de ordem por seed, chave oculta até avaliar)
     para destravar o item 12 com ≥ 20 avaliações cegas.~~ feito (v0.14.0). **Pendente do usuário:**
     uma sessão de 10 pares (= 20 avaliações cegas) e depois `critic_validation.py --tag ab_blind`.
-15. Contraponto de 2ª espécie (2:1) na contramelodia (Fase 2, pendente desde o item 4).
+15. ~~Contraponto de 2ª espécie (2:1) na contramelodia (Fase 2, pendente desde o item 4).~~ feito
+    (v0.15.0). Pendentes: 3ª–5ª espécies.
+16. Contraponto de 3ª espécie (4:1, bordaduras e cambiata) na contramelodia.

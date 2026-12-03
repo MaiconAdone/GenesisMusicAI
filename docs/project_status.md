@@ -1,5 +1,22 @@
 # Status do projeto
 
+## 2026-12-03 — v0.15.0: contraponto de 2ª espécie
+- `pytest`: **200 passed**; `ruff`: limpo.
+- Estrito: 2ª espécie acima e abaixo válida nos 350 casos do teste (7 modos × 25 seeds × 2 lados;
+  varredura extra de 480 casos com 0 falhas), sempre com sensível → tônica e tempos fortes
+  consonantes; o motor usa de fato dissonâncias de passagem. Exemplo conferido à mão
+  (`counterpoint_lab.py --key D --scale minor --seed 3 --species 2`: Lá–Si♭–Dó, Ré–Mi–Fá, Dó–Dó#–Ré).
+- Compositor: 60 composições (4 tonalidades/modulações × 15 seeds) com contramelodia de 2ª espécie:
+  satisfação de restrições 1,0, 0 violações no Crítico, 0 paralelas perfeitas com o baixo.
+  O Crítico detecta uma semínima corrompida. Peça de prova pelo pedido em texto: 107 notas,
+  19 notas de passagem, movimento contrário 0,55 (gravada na memória como composição comum, sem
+  avaliação: `c5a40687e9cc`).
+- Compatibilidade: composições da memória real regeneram com o mesmo id e impressão digital que
+  antes (3 com impressão divergente já divergiam na v0.14.0 — não é efeito desta mudança).
+- Limitações: 2ª espécie só na contramelodia (abaixo da melodia); a cadência estrita em modos
+  menores usa o 6º grau elevado (menor melódica); paralelas entre tempos fortes são sempre
+  proibidas (mesmo com salto de 4ª+ no fraco, que a regra clássica às vezes tolera); não avaliado
+  por ouvido.
 ## 2026-12-03 — v0.14.0: A/B cego no Studio
 - `pytest`: **180 passed**; `ruff`: limpo; `npm run build`: limpo.
 - Testado (unidade/API): plano determinístico e ordem realmente sorteada (30 pares, A = pop909 em

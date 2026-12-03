@@ -10,6 +10,7 @@ import math
 from collections import Counter
 
 from core.gmr.schema import GMR
+from engines.counterpoint import second as cpt2
 from engines.counterpoint import species as cpt
 from scientific_core.geometry.tonal_geometry import voice_leading_distance
 from scientific_core.music_theory.scales import Scale
@@ -120,8 +121,9 @@ def evaluate(g: GMR) -> dict:
 
 
 def _counterpoint_metrics(g: GMR, mel) -> dict | None:
-    """Reverifica a contramelodia contra a melodia que soa em cada ataque (regras de 1a especie, modo
-    free) e mede movimento contrario e paralelas perfeitas com o baixo (informativo)."""
+    """Reverifica a contramelodia contra a melodia que soa em cada ataque (regras da 1a ou 2a especie,
+    modo free) e mede movimento contrario e paralelas perfeitas com o baixo (informativo).
+    `consonance_ratio` e `contrary_motion_ratio` consideram so os tempos fortes."""
     track = next((t for t in g.tracks if t.role == "counterpoint"), None)
     if track is None:
         return None
@@ -129,42 +131,62 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
     def sounding(notes, t):
         return next((int(n.pitch) for n in notes if n.start <= t + 1e-9 < n.start + n.duration + 0.06), None)
 
+    def chord_at(t):
+        return next((tuple(c.pitch_classes) for c in g.chords if c.start <= t < c.start + c.duration), ())
+
+    rep = g.constraints.get("counterpoint", {})
+    species = rep.get("species", 1)
+    spacing = 2.0 / species
     bass = next((t.notes for t in g.tracks if t.role == "bass"), [])
     scale = Scale(g.key_tonic, g.scale)
     cps = sorted(track.notes, key=lambda n: n.start)
+    starts = {s.start_bar * g.beats_per_bar for s in g.sections}
     segs: list[list] = []
     for n in cps:
-        starts = {s.start_bar * g.beats_per_bar for s in g.sections}
-        if segs and abs(n.start - segs[-1][-1].start - 2.0) < 1e-6 and n.start not in starts:
+        if segs and abs(n.start - segs[-1][-1].start - spacing) < 1e-6 and n.start not in starts:
             segs[-1].append(n)
         else:
             segs.append([n])
-    violations, consonant, total, contrary, moves, bass_par = 0, 0, 0, 0, 0, 0
+    violations, consonant, total, contrary, moves, bass_par, passing = 0, 0, 0, 0, 0, 0, 0
     for seg in segs:
         cp = [int(n.pitch) for n in seg]
-        cf = [sounding(mel, n.start) for n in seg]
-        if any(x is None for x in cf):
+        line = [sounding(mel, n.start) for n in seg]
+        if species == 2:  # tempo fraco sobre pausa da melodia: vale a nota do tempo forte
+            line = [line[j - 1] if (j % 2 and line[j] is None) else line[j] for j in range(len(line))]
+        if any(x is None for x in line) or (species == 2 and len(cp) % 2 == 0):
             violations += 1
             continue
-        violations += len(cpt.check_pair(cf, cp, scale, above=False, mode="free"))
-        for i in range(len(cp)):
+        strong = list(range(0, len(cp), species))
+        if species == 2:
+            pcs = [chord_at(n.start) for n in seg]
+            viol = cpt2.check_second_species(line[0::2], cp, scale, above=False, mode="free",
+                                             cf_weak=line[1::2], chord_pcs=pcs)
+            violations += len(viol)
+            passing += sum(cpt.harmonic_interval(line[j], cp[j]) not in cpt.CONSONANT
+                           for j in range(1, len(cp), 2))
+        else:
+            violations += len(cpt.check_pair(line, cp, scale, above=False, mode="free"))
+        for k, i in enumerate(strong):
             total += 1
-            consonant += cpt.harmonic_interval(cf[i], cp[i]) in cpt.CONSONANT
-            if i:
-                mv = cpt.motion(cf[i - 1], cf[i], cp[i - 1], cp[i])
+            consonant += cpt.harmonic_interval(line[i], cp[i]) in cpt.CONSONANT
+            if k:
+                h = strong[k - 1]
                 moves += 1
-                contrary += mv == "contrary"
-                b0, b1 = sounding(bass, seg[i - 1].start), sounding(bass, seg[i].start)
-                if b0 is not None and b1 is not None:
-                    iv0, iv1 = (cp[i - 1] - b0) % 12, (cp[i] - b1) % 12
-                    if iv0 == iv1 and iv1 in cpt.PERFECT and (cp[i] - cp[i - 1]) * (b1 - b0) > 0:
-                        bass_par += 1
-    rep = g.constraints.get("counterpoint", {})
-    return {"notes": len(cps), "segments": len(segs), "violations": violations,
+                contrary += cpt.motion(line[h], line[i], cp[h], cp[i]) == "contrary"
+        for i in range(1, len(cp)):
+            b0, b1 = sounding(bass, seg[i - 1].start), sounding(bass, seg[i].start)
+            if b0 is not None and b1 is not None:
+                iv0, iv1 = (cp[i - 1] - b0) % 12, (cp[i] - b1) % 12
+                if iv0 == iv1 and iv1 in cpt.PERFECT and (cp[i] - cp[i - 1]) * (b1 - b0) > 0:
+                    bass_par += 1
+    out = {"notes": len(cps), "segments": len(segs), "violations": violations,
             "consonance_ratio": round(consonant / max(1, total), 4),
             "contrary_motion_ratio": round(contrary / max(1, moves), 4),
             "parallel_perfects_with_bass": bass_par,
             "all_segments_solved": rep.get("segments", 0) == rep.get("solved", 0)}
+    if species != 1:  # campos extras so na 2a especie (metricas da 1a ficam identicas)
+        out.update(species=species, passing_tones=passing)
+    return out
 
 
 def _modulation_evidence(g: GMR) -> dict:
