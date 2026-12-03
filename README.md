@@ -1,6 +1,6 @@
 # Genesis Music AI
 
-IA musical neuro-simbólica local. Estado atual: **v0.13.0** — núcleo científico (Fase 1),
+IA musical neuro-simbólica local. Estado atual: **v0.14.0** — núcleo científico (Fase 1),
 compositor algorítmico determinístico (modulação, P/L/R, contramelodia), MusicXML/FLAC/MP3 e
 memória SQLite com avaliação humana. PyTorch CUDA (opcional, `setup.ps1 -Gpu`); primeiro modelo neural:
 Genesis Rhythm v2 (Transformer condicionado em métrica e harmonia; `--rhythm-model neural`).
@@ -23,6 +23,9 @@ para compilar a interface na primeira vez):
 ```powershell
 .\scripts\studio.ps1             # http://127.0.0.1:8765
 ```
+Aba **A/B cego**: compara dois modelos (ritmo cells × neural, harmonia heuristic × pop909) em pares
+com ordem sorteada; a chave só aparece depois do último par. Validar o Crítico só com essas notas:
+`scripts\critic_validation.py --tag ab_blind`.
 O parser é determinístico (sem LLM); o que o pedido menciona e ainda não é suportado aparece em
 `request.unsupported` no manifesto.
 Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.json` e `manifest.json`

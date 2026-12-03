@@ -35,5 +35,7 @@
     p = 0,07, insuficiente). Coletar ≥ 20 avaliações cegas antes de mexer nos pesos.
 13. ~~Studio (Fase 7): interface local (piano roll, reprodução, avaliação) sobre a GMR.~~ feito
     (v0.13.0, `scripts\studio.ps1`).
-14. Studio: sessão de A/B cego na interface (sorteio de ordem por seed, chave oculta até avaliar)
-    para destravar o item 12 com ≥ 20 avaliações cegas.
+14. ~~Studio: sessão de A/B cego na interface (sorteio de ordem por seed, chave oculta até avaliar)
+    para destravar o item 12 com ≥ 20 avaliações cegas.~~ feito (v0.14.0). **Pendente do usuário:**
+    uma sessão de 10 pares (= 20 avaliações cegas) e depois `critic_validation.py --tag ab_blind`.
+15. Contraponto de 2ª espécie (2:1) na contramelodia (Fase 2, pendente desde o item 4).

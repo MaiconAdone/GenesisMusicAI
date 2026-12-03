@@ -1,5 +1,23 @@
 # Status do projeto
 
+## 2026-12-03 — v0.14.0: A/B cego no Studio
+- `pytest`: **180 passed**; `ruff`: limpo; `npm run build`: limpo.
+- Testado (unidade/API): plano determinístico e ordem realmente sorteada (30 pares, A = pop909 em
+  5–25), teste do sinal com valores conferidos à mão, sessão idempotente, nada que identifique o
+  lado na visão pública da sessão aberta, notas inválidas recusadas antes de gravar qualquer lado,
+  composições ocultas até o fim, chave revelada e experimento registrado ao encerrar, filtro
+  `rated(tag="ab_blind")`.
+- Verificado no navegador embutido **com banco temporário** (`GENESIS_DB`): sessão de 2 pares com
+  ritmo neural criada em ~12 s (carrega o modelo), áudio A/B tocando com pausa mútua, biblioteca
+  vazia durante a sessão, avaliação dos 2 pares pela interface, resultado conferido à mão
+  (médias 3,5 × 3,5, preferências 1 × 1, "inconclusivo") e chave exibida; 0 erros no console.
+- Migração da memória testada numa **cópia** do banco real: schema 1 → 2, 10 composições,
+  6 avaliações e 5 experimentos preservados. As 6 avaliações antigas não têm a etiqueta
+  `ab_blind`, então `critic_validation.py --tag ab_blind` hoje retorna n = 0.
+- Limitações: um fator por sessão; "ouvido %" é só um aviso (não impede avaliar); uma pessoa
+  avaliadora — resultados valem para o gosto dela; a seed da sessão, se consultada, permite
+  reconstruir a ordem.
+
 ## 2026-12-03 — v0.13.0: Genesis Studio v0.1
 - `pytest`: **174 passed**; `ruff`: limpo; `npm run build` (tsc estrito + Vite): limpo.
 - `api/server.py` (FastAPI): saúde, recursos, biblioteca, abrir composição, áudio MP3, compor

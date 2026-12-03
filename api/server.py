@@ -9,6 +9,7 @@ dos parâmetros gravados; a regeneração é conferida pelo id e pela impressão
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -20,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from core.brain.brain import BRAIN_VERSION, BrainConfig, GenesisBrain
 from core.brain.resources import detect
+from core.evaluation import blind_ab
 from core.gmr.schema import GMR
 from core.memory.store import CRITERIA, DECISIONS, DEFAULT_DB, GenesisMemory, gmr_fingerprint
 from core.reasoning.nl_parser import parse
@@ -61,6 +63,32 @@ class EvaluationRequest(BaseModel):
     evaluator: str = "user"
 
 
+class Scores(BaseModel):
+    overall: int = Field(ge=1, le=5)
+    melody: int | None = Field(None, ge=1, le=5)
+    harmony: int | None = Field(None, ge=1, le=5)
+    rhythm: int | None = Field(None, ge=1, le=5)
+    form: int | None = Field(None, ge=1, le=5)
+    originality: int | None = Field(None, ge=1, le=5)
+
+    def scores(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if v is not None}
+
+
+class ABSessionRequest(BaseModel):
+    factor: str = "rhythm_model"
+    n_pairs: int = Field(10, ge=1, le=30)
+    seed: int = Field(ge=0)
+    bpm: float = Field(100, ge=30, le=240)
+
+
+class ABRatingRequest(BaseModel):
+    A: Scores
+    B: Scores
+    preference: str = Field(pattern="^(A|B|none)$")
+    comment: str | None = Field(None, max_length=2000)
+
+
 def gmr_view(g: GMR) -> dict:
     """Tudo o que o piano roll precisa, sem métricas volumosas."""
     return {
@@ -84,10 +112,12 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
     mem = GenesisMemory(db_path)
     cache: dict[str, GMR] = {}
 
-    def load_gmr(cid: str) -> tuple[GMR, dict]:
+    def load_gmr(cid: str, blind_ok: bool = False) -> tuple[GMR, dict]:
         rec = mem.get_composition(cid)
         if rec is None:
             raise HTTPException(404, f"composição {cid!r} não encontrada")
+        if not blind_ok and rec["id"] in mem.blinded_ids():
+            raise HTTPException(403, "composição de uma sessão A/B cega em andamento")
         if rec["id"] in cache:
             return cache[rec["id"]], {"source": "cache", "verified": True}
         for path in rec["files"].values():
@@ -131,7 +161,9 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
 
     @app.get("/api/compositions")
     def compositions(limit: int = 100) -> list[dict]:
-        return mem.list_compositions(limit=min(max(limit, 1), 500))
+        hidden = mem.blinded_ids()
+        return [c for c in mem.list_compositions(limit=min(max(limit, 1), 500))
+                if c["id"] not in hidden]
 
     @app.get("/api/compositions/{cid}")
     def composition(cid: str) -> dict:
@@ -150,8 +182,11 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
 
     @app.post("/api/compositions/{cid}/evaluations")
     def rate(cid: str, ev: EvaluationRequest) -> dict:
-        if mem.get_composition(cid) is None:
+        rec = mem.get_composition(cid)
+        if rec is None:
             raise HTTPException(404, f"composição {cid!r} não encontrada")
+        if rec["id"] in mem.blinded_ids():
+            raise HTTPException(403, "avalie pela sessão A/B cega")
         if ev.decision not in DECISIONS:
             raise HTTPException(422, f"decision deve ser um de {DECISIONS}")
         scores = {c: getattr(ev, c) for c in CRITERIA if c != "overall" and getattr(ev, c)}
@@ -200,6 +235,59 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
                 "request": g.constraints.get("request"), "brain": brain,
                 "params": asdict(params) if not req.brain else None}
 
+    # ------------------------------------------------------------ A/B cego
+
+    def ab_session(sid: str) -> dict:
+        s = mem.get_ab_session(sid)
+        if s is None:
+            raise HTTPException(404, f"sessão {sid!r} não encontrada")
+        return s
+
+    @app.get("/api/ab/factors")
+    def ab_factors() -> dict:
+        r = detect()
+        avail = {"rhythm_model": r.rhythm_models, "harmony_model": r.harmony_models}
+        return {f: {"levels": list(lv), "available": all(x in avail[f] for x in lv)}
+                for f, lv in blind_ab.FACTORS.items()}
+
+    @app.get("/api/ab/sessions")
+    def ab_sessions() -> list[dict]:
+        return [blind_ab.public_view(s) for s in mem.list_ab_sessions()]
+
+    @app.post("/api/ab/sessions")
+    def ab_create(req: ABSessionRequest) -> dict:
+        r = detect()
+        avail = {"rhythm_model": r.rhythm_models, "harmony_model": r.harmony_models}
+        try:
+            s = blind_ab.create_session(mem, req.factor, req.n_pairs, req.seed, req.bpm,
+                                        available=tuple(avail.get(req.factor, ())))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return blind_ab.public_view(s)
+
+    @app.get("/api/ab/sessions/{sid}")
+    def ab_get(sid: str) -> dict:
+        return blind_ab.public_view(ab_session(sid))
+
+    @app.get("/api/ab/sessions/{sid}/pairs/{index}/{side}/audio")
+    def ab_audio(sid: str, index: int, side: str) -> FileResponse:
+        s = ab_session(sid)
+        if side not in ("A", "B") or not 0 <= index < len(s["pairs"]):
+            raise HTTPException(404, "par ou lado inexistente")
+        g, _ = load_gmr(s["pairs"][index][side], blind_ok=True)
+        # nome de arquivo neutro: o id da composição não aparece para quem avalia
+        return FileResponse(audio_path(g), media_type="audio/mpeg",
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/ab/sessions/{sid}/pairs/{index}")
+    def ab_rate(sid: str, index: int, req: ABRatingRequest) -> dict:
+        ab_session(sid)
+        try:
+            return blind_ab.rate_pair(mem, sid, index, req.A.scores(), req.B.scores(),
+                                      req.preference, req.comment)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.get("/api/experiments")
     def experiments() -> list[dict]:
         return [{"id": e["id"], "name": e["name"], "created_at": e["created_at"],
@@ -215,4 +303,7 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
     return app
 
 
-app = create_app()
+# GENESIS_DB / GENESIS_OUT: outro banco e pasta de saída (ex.: testar a interface sem tocar na
+# memória real).
+app = create_app(Path(os.environ.get("GENESIS_DB", DEFAULT_DB)),
+                 Path(os.environ.get("GENESIS_OUT", ROOT / "outputs" / "studio")))

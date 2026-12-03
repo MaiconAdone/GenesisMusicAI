@@ -7,6 +7,7 @@ import {
   type Experiment,
   type Resources,
 } from "./api";
+import { ABPanel } from "./ABPanel";
 import { PianoRoll, roleColor } from "./PianoRoll";
 
 const CRITERIA_LABELS: Record<string, string> = {
@@ -28,7 +29,7 @@ const fmtTime = (s: number) =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 export default function App() {
-  const [view, setView] = useState<"studio" | "dashboard">("studio");
+  const [view, setView] = useState<"studio" | "ab" | "dashboard">("studio");
   const [list, setList] = useState<CompositionSummary[]>([]);
   const [resources, setResources] = useState<Resources | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -58,6 +59,9 @@ export default function App() {
         <nav>
           <button className={view === "studio" ? "tab on" : "tab"} onClick={() => setView("studio")}>
             Estúdio
+          </button>
+          <button className={view === "ab" ? "tab on" : "tab"} onClick={() => setView("ab")}>
+            A/B cego
           </button>
           <button
             className={view === "dashboard" ? "tab on" : "tab"}
@@ -102,6 +106,8 @@ export default function App() {
             )}
           </main>
         </div>
+      ) : view === "ab" ? (
+        <ABPanel onError={setError} onChanged={refresh} />
       ) : (
         <Dashboard resources={resources} onError={setError} />
       )}

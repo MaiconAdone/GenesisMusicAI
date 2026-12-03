@@ -79,3 +79,26 @@ def test_compose_from_prompt(client):
     assert r.json()["request"]["text"]
     d = client.get(f"/api/compositions/{r.json()['id']}").json()
     assert d["gmr"]["key"] == "D minor" and d["gmr"]["bpm"] == 90
+
+
+def test_blind_ab_api_hides_until_closed(client):
+    f = client.get("/api/ab/factors").json()
+    assert f["harmony_model"]["available"]
+    s = client.post("/api/ab/sessions", json={"factor": "harmony_model", "n_pairs": 2, "seed": 4})
+    assert s.status_code == 200, s.text
+    s = s.json()
+    assert s["status"] == "open" and "A" not in s["pairs"][0]
+    assert client.get("/api/compositions").json() == []  # ocultas da biblioteca
+    a = client.get(f"/api/ab/sessions/{s['id']}/pairs/0/A/audio")
+    assert a.status_code == 200 and a.headers["content-type"] == "audio/mpeg"
+    assert client.get(f"/api/ab/sessions/{s['id']}/pairs/0/C/audio").status_code == 404
+    body = {"A": {"overall": 4, "rhythm": 3}, "B": {"overall": 2}, "preference": "A"}
+    assert client.post(f"/api/ab/sessions/{s['id']}/pairs/0",
+                       json={**body, "preference": "X"}).status_code == 422
+    r = client.post(f"/api/ab/sessions/{s['id']}/pairs/0", json=body).json()
+    assert r["n_rated"] == 1 and r["results"] is None
+    r = client.post(f"/api/ab/sessions/{s['id']}/pairs/1", json=body).json()
+    assert r["status"] == "closed" and r["results"]["n_pairs"] == 2
+    cid = r["pairs"][0]["A"]
+    assert client.get(f"/api/compositions/{cid}").status_code == 200
+    assert len(client.get("/api/compositions").json()) == 4

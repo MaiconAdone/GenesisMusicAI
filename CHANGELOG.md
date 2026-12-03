@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.0 — 2026-12-03
+- `core/evaluation/blind_ab.py`: sessões A/B cegas — plano determinístico (`random.Random(seed)`:
+  tonalidade, seed e ordem A/B por par), um fator por sessão (`rhythm_model`, `harmony_model`),
+  chave só no servidor, teste do sinal exato, experimento registrado ao encerrar.
+- Memória: schema 2 (tabela `ab_sessions`, migração aditiva); `rated(tag=...)`;
+  `blinded_ids()` — composições de sessões abertas ficam fora da biblioteca e da API (403).
+- API: `/api/ab/factors`, `/api/ab/sessions[/{id}]`, áudio por par/lado sem id, avaliação por par;
+  `GENESIS_DB`/`GENESIS_OUT` para rodar com outro banco.
+- Studio: aba "A/B cego" (criar sessão, ouvir A/B com pausa mútua, notas por lado, preferência,
+  resultado com a chave). `critic_validation.py --tag ab_blind`. 180 testes.
+
 ## 0.13.0 — 2026-12-03
 - Genesis Studio v0.1 (Fase 7). `api/server.py` (FastAPI, local): `/api/health`, `/api/resources`,
   `/api/compositions[/{id}]`, `/api/compositions/{id}/audio` (MP3), `/api/compositions/{id}/evaluations`,

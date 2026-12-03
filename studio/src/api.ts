@@ -127,6 +127,44 @@ export interface ComposeResponse {
   brain: Record<string, unknown> | null;
 }
 
+export interface ABPair {
+  index: number;
+  key: string;
+  scale: string;
+  bpm: number;
+  rated: boolean;
+  // só após o encerramento da sessão:
+  A?: string;
+  B?: string;
+  A_level?: string;
+  B_level?: string;
+  preference?: "A" | "B" | "none";
+  overall?: { A: number; B: number };
+}
+
+export interface ABResults {
+  n_pairs: number;
+  levels: [string, string];
+  mean_overall: Record<string, number | null>;
+  preference: Record<string, number>;
+  preference_sign_test_p: number | null;
+  overall_diff: { mean: number | null; positive: number; negative: number; zero: number; sign_test_p: number | null };
+  conclusion: string;
+}
+
+export interface ABSession {
+  id: string;
+  factor: string;
+  status: "open" | "closed";
+  created_at: string;
+  n_pairs: number;
+  n_rated: number;
+  pairs: ABPair[];
+  results: ABResults | null;
+}
+
+export type ABFactors = Record<string, { levels: [string, string]; available: boolean }>;
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, {
     ...init,
@@ -158,5 +196,17 @@ export const api = {
       body: JSON.stringify(body),
     }),
   experiments: () => call<Experiment[]>("/api/experiments"),
+  abFactors: () => call<ABFactors>("/api/ab/factors"),
+  abSessions: () => call<ABSession[]>("/api/ab/sessions"),
+  abSession: (id: string) => call<ABSession>(`/api/ab/sessions/${id}`),
+  abCreate: (body: { factor: string; n_pairs: number; seed: number; bpm?: number }) =>
+    call<ABSession>("/api/ab/sessions", { method: "POST", body: JSON.stringify(body) }),
+  abAudioUrl: (id: string, index: number, side: "A" | "B") =>
+    `/api/ab/sessions/${id}/pairs/${index}/${side}/audio`,
+  abRate: (id: string, index: number, body: Record<string, unknown>) =>
+    call<ABSession>(`/api/ab/sessions/${id}/pairs/${index}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   preferences: () => call<Record<string, unknown>>("/api/preferences"),
 };

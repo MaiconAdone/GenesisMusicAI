@@ -19,7 +19,7 @@ from pathlib import Path
 
 from core.gmr.schema import GMR
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: tabela ab_sessions (sessões A/B cegas); migração aditiva
 DEFAULT_DB = Path(__file__).resolve().parents[2] / "memory" / "genesis.db"
 CRITERIA = ("overall", "melody", "harmony", "rhythm", "form", "originality")
 DECISIONS = ("approved", "rejected", "neutral")
@@ -70,6 +70,17 @@ CREATE TABLE IF NOT EXISTS experiments (
     config_json TEXT NOT NULL,
     results_json TEXT NOT NULL,
     conclusion TEXT
+);
+CREATE TABLE IF NOT EXISTS ab_sessions (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    factor TEXT NOT NULL,
+    seed INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('open', 'closed')),
+    config_json TEXT NOT NULL,
+    pairs_json TEXT NOT NULL,
+    results_json TEXT
 );
 """
 
@@ -204,13 +215,15 @@ class GenesisMemory:
                               f"VALUES ({', '.join('?' * len(cols))})", args)
             return int(cur.lastrowid)
 
-    def rated(self) -> list[dict]:
-        """Uma linha por avaliação, com as métricas e características da composição avaliada."""
+    def rated(self, tag: str | None = None) -> list[dict]:
+        """Uma linha por avaliação, com as métricas e características da composição avaliada.
+        `tag` restringe às avaliações com essa etiqueta (ex.: "ab_blind")."""
         with closing(self._connect()) as con:
             rows = con.execute(
                 "SELECT e.*, c.metrics_json, c.features_json FROM evaluations e "
                 "JOIN compositions c ON c.id = e.composition_id ORDER BY e.id").fetchall()
-        return [_decode(dict(r)) for r in rows]
+        out = [_decode(dict(r)) for r in rows]
+        return out if tag is None else [r for r in out if tag in r["tags"]]
 
     def evaluations_for(self, composition_id: str) -> list[dict]:
         comp = self.get_composition(composition_id)
@@ -261,6 +274,41 @@ class GenesisMemory:
                 (name, _now(), hypothesis, json.dumps(config, ensure_ascii=False, default=str),
                  json.dumps(results, ensure_ascii=False, default=str), conclusion))
             return int(cur.lastrowid)
+
+    # ------------------------------------------------------------------ sessões A/B cegas
+
+    def create_ab_session(self, sid: str, factor: str, seed: int, config: dict,
+                          pairs: list[dict]) -> None:
+        now = _now()
+        with closing(self._connect()) as con, con:
+            con.execute("INSERT INTO ab_sessions (id, created_at, updated_at, factor, seed, status, "
+                        "config_json, pairs_json) VALUES (?, ?, ?, ?, ?, 'open', ?, ?)",
+                        (sid, now, now, factor, seed, json.dumps(config, ensure_ascii=False),
+                         json.dumps(pairs, ensure_ascii=False)))
+
+    def get_ab_session(self, sid: str) -> dict | None:
+        with closing(self._connect()) as con:
+            r = con.execute("SELECT * FROM ab_sessions WHERE id = ?", (sid,)).fetchone()
+        return _decode(dict(r)) if r else None
+
+    def update_ab_session(self, sid: str, pairs: list[dict], status: str = "open",
+                          results: dict | None = None) -> None:
+        with closing(self._connect()) as con, con:
+            con.execute("UPDATE ab_sessions SET pairs_json = ?, status = ?, results_json = ?, "
+                        "updated_at = ? WHERE id = ?",
+                        (json.dumps(pairs, ensure_ascii=False), status,
+                         None if results is None else json.dumps(results, ensure_ascii=False),
+                         _now(), sid))
+
+    def list_ab_sessions(self) -> list[dict]:
+        with closing(self._connect()) as con:
+            rows = con.execute("SELECT * FROM ab_sessions ORDER BY created_at DESC, id").fetchall()
+        return [_decode(dict(r)) for r in rows]
+
+    def blinded_ids(self) -> set[str]:
+        """Composições de sessões A/B abertas (devem ficar ocultas até o fim da sessão)."""
+        return {p[side] for s in self.list_ab_sessions() if s["status"] == "open"
+                for p in s["pairs"] for side in ("A", "B")}
 
     def list_experiments(self) -> list[dict]:
         with closing(self._connect()) as con:
