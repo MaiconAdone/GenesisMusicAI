@@ -10,3 +10,5 @@ datasets/raw/
 outputs/
 .env
 *.egg-info/
+memory/*.db
+memory/*.db-journal

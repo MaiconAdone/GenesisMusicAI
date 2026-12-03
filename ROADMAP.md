@@ -19,5 +19,6 @@
 3. ~~Modulação (tonal navigation) e reharmonização por P/L/R.~~ feito (v0.3.0)
 4. ~~Contraponto de 1ª espécie e contramelodia.~~ feito (v0.4.0). Pendentes: 2ª–5ª espécies.
 5. ~~Exportação MusicXML e MP3/FLAC.~~ feito (v0.5.0) com escritor MusicXML próprio e soundfile (sem music21/FFmpeg).
-6. Memória SQLite de composições e avaliações humanas.
+6. ~~Memória SQLite de composições e avaliações humanas.~~ feito (v0.6.0). Próximo passo natural:
+   usar as avaliações para ajustar parâmetros (exige volume mínimo de avaliações reais).
 7. Instalar PyTorch CUDA e medir VRAM (Fase 4).

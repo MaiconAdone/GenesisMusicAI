@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from core.memory.store import DEFAULT_DB, GenesisMemory
 from core.reasoning.nl_parser import parse
 from engines.composer.composer import COMPOSER_VERSION, CompositionParams, compose
 from engines.critic.metrics import evaluate
@@ -40,6 +41,8 @@ def main() -> int:
     ap.add_argument("--formats", default="wav,flac,mp3,musicxml",
                     help="lista: wav, flac, mp3, ogg, musicxml (MIDI e JSON sempre)")
     ap.add_argument("--stems", action="store_true", help="grava um WAV por faixa em stems/")
+    ap.add_argument("--no-memory", action="store_true", help="nao registra na memoria SQLite")
+    ap.add_argument("--db", default=str(DEFAULT_DB), help="banco SQLite da memoria")
     ap.add_argument("--prompt", help="pedido em linguagem natural (substitui key/scale/bpm/title)")
     a = ap.parse_args()
 
@@ -116,6 +119,10 @@ def main() -> int:
     print(json.dumps({k: manifest[k] for k in ("id", "key", "bars", "tracks", "request", "audio",
                                                "resources")}, indent=2, ensure_ascii=False))
     print("output:", out)
+    if not a.no_memory:
+        mem = GenesisMemory(a.db)
+        files_map = {f.name: str(f) for f in files} | {"manifest.json": str(out / "manifest.json")}
+        print("memoria:", mem.record_composition(g, files_map), "->", mem.path)
     return 0 if g.metrics["midi_roundtrip"]["valid"] else 1
 
 

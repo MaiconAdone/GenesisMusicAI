@@ -42,6 +42,11 @@ Após melodia/harmonia/baixo, `_countermelody` amostra a melodia a cada 2 tempos
 por seção e resolve cada um com `counterpoint.beam_counterpoint` (modo free, abaixo da melodia,
 custo menor para notas do acorde, paralelas com o baixo proibidas). Faixa `role="counterpoint"`.
 
+## v0.6: memória
+`core/memory/store.py` (SQLite) fica fora do pipeline de geração: `scripts/compose.py` registra a
+GMR avaliada; `scripts/memory.py` recebe avaliações humanas e agrega preferências. Nenhum motor lê a
+memória ainda (a aprendizagem a partir dela é etapa futura).
+
 ## GMR (v0.2.0 adiciona `key_regions`)
 `core/gmr/schema.py`: GMR{id, seed, key, scale, tuning, bpm, time_signature, sections[], chords[],
 tracks[notes[]], constraints, provenance, metrics}. Tempo em beats; altura MIDI `float`

@@ -9,6 +9,10 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | Memória em SQLite (stdlib), sem ORM | §18 pede SQLite primeiro; zero dependências; auditável | SQLAlchemy, arquivos JSON | migrações manuais (user_version) |
+| 2026-12-03 | Sem DELETE na memória | auditabilidade; avaliações são histórico | edição/exclusão | erros de digitação ficam registrados |
+| 2026-12-03 | Impressão digital da GMR exclui data, métricas e texto do pedido | detectar regressões: mesma seed/parâmetros/versão ⇒ mesmo hash | hash do JSON completo | — |
+| 2026-12-03 | `memory/*.db` fora do Git | dados locais do usuário (avaliações pessoais) | versionar o banco | backup é responsabilidade local |
 | 2026-12-03 | Escritor MusicXML próprio em vez de music21 | sem dependências pesadas (matplotlib etc.), controle total, testável por roundtrip | music21 | cobertura menor de recursos de notação |
 | 2026-12-03 | FLAC/MP3/OGG via soundfile em vez de FFmpeg | wheel pequeno com libsndfile 1.2.2 (MP3 incluso), já previsto na stack §21; evita binário externo de ~100 MB | FFmpeg | sem controle fino de bitrate MP3 |
 | 2026-12-03 | Grafia enarmônica pelo acorde vigente | cifras e notas coerentes (F# em D7, Eb em Eb7) | só armadura | heurística para notas fora do acorde |

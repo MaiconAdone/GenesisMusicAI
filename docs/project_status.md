@@ -1,5 +1,16 @@
 # Status do projeto
 
+## 2026-12-03 — v0.6.0: memória SQLite e avaliação humana
+- `pytest`: **118 passed**; `ruff`: limpo.
+- Testado: idempotência do registro, prefixo de id (ambíguo é rejeitado), impressão digital igual
+  para mesma seed em bancos diferentes, validação de notas/decisão/critério, chave estrangeira,
+  recusa de schema mais novo, agregação de preferências com valores conferidos à mão, CLI ponta a
+  ponta (compose → list → rate → show → prefs).
+- Banco real `memory/genesis.db` com 2 composições de referência (`bfc0c3a95248` Ré menor seed 42;
+  `a93edef64c6c` exemplo §23) e **0 avaliações** — nenhuma avaliação fictícia registrada.
+- Limitações: um avaliador por vez (sem autenticação); preferências não alteram geração ainda;
+  sem grafo de conhecimento nem memória semântica (§18); sem FAISS (não necessário).
+
 ## 2026-12-03 — v0.5.0: MusicXML, FLAC, MP3, OGG e stems
 - `pytest`: **108 passed**; `ruff`: limpo.
 - MusicXML: roundtrip exato (notas, ataques e durações quantizadas) em 6 composições completas

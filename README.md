@@ -1,7 +1,8 @@
 # Genesis Music AI
 
-IA musical neuro-simbólica local. Estado atual: **v0.1.0** — núcleo científico (Fase 1) e
-compositor algorítmico determinístico (primeira entrega). Sem redes neurais ainda.
+IA musical neuro-simbólica local. Estado atual: **v0.6.0** — núcleo científico (Fase 1),
+compositor algorítmico determinístico (modulação, P/L/R, contramelodia), MusicXML/FLAC/MP3 e
+memória SQLite com avaliação humana. Sem redes neurais ainda.
 
 ## Uso rápido (PowerShell)
 ```powershell
@@ -9,6 +10,12 @@ compositor algorítmico determinístico (primeira entrega). Sem redes neurais ai
 .\start.ps1 -Key D -Scale minor -Bpm 96 -Seed 42
 .venv\Scripts\python.exe -m pytest -q
 .venv\Scripts\python.exe scripts\compose.py --prompt "Peça de dois minutos em Lá menor com flauta, harpa e contrabaixo, clímax e resolução final"
+```
+Avaliar e consultar (memória em `memory/genesis.db`):
+```powershell
+.venv\Scripts\python.exe scripts\memory.py list
+.venv\Scripts\python.exe scripts\memory.py rate <id> --overall 4 --melody 3 --decision approved --comment "bom clímax"
+.venv\Scripts\python.exe scripts\memory.py prefs
 ```
 O parser é determinístico (sem LLM); o que o pedido menciona e ainda não é suportado aparece em
 `request.unsupported` no manifesto.
@@ -33,6 +40,7 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/notation` | MusicXML 4.0 próprio com grafia enarmônica pelo acorde e leitor de validação |
 | `engines/critic` | métricas objetivas (escala, notas de acorde, entropia, condução, restrições) |
 | `core/reasoning/nl_parser.py` | linguagem natural (PT/EN) → parâmetros de composição |
-| `core/gmr` | Genesis Musical Representation v0.1.0 (Pydantic) |
+| `core/memory` | memória SQLite: composições, avaliações humanas, experimentos, preferências agregadas |
+| `core/gmr` | Genesis Musical Representation v0.2.0 (Pydantic) |
 
 Ver `ARCHITECTURE.md`, `ROADMAP.md` e `docs/project_status.md`.

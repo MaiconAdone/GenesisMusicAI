@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 — 2026-12-03
+- `core/memory/store.py`: memória persistente SQLite (`memory/genesis.db`, schema v1 via
+  `PRAGMA user_version`, chaves estrangeiras ativas, sem exclusões):
+  composições (episódica: parâmetros, seed, versões, métricas, arquivos, características e impressão
+  digital SHA-256 do conteúdo musical), avaliações humanas (notas 1–5 em 6 critérios, decisão
+  aprovada/rejeitada/neutra, tags, comentário) e experimentos.
+- `preference_summary`: média, n e taxa de aprovação por característica (tonalidade, escala, faixa
+  de BPM, modulação, contraponto, polirritmia, bateria, P/L/R, instrumento melódico). Apenas
+  estatística descritiva — armazenamento não é treinamento.
+- `scripts/compose.py` registra cada composição na memória (`--no-memory`, `--db`).
+- `scripts/memory.py`: `list`, `show <id|prefixo>`, `rate`, `prefs`, `stats`, `experiments`.
+- 118 testes.
+
 ## 0.5.0 — 2026-12-03
 - `engines/notation/musicxml.py` 0.1.0: exportação MusicXML 4.0 própria (sem music21):
   quantização 1/12 de tempo, acordes, pausas, ligaduras em barras e decomposição em figuras
