@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.0 — 2026-12-03
+- Genesis Studio v0.1 (Fase 7). `api/server.py` (FastAPI, local): `/api/health`, `/api/resources`,
+  `/api/compositions[/{id}]`, `/api/compositions/{id}/audio` (MP3), `/api/compositions/{id}/evaluations`,
+  `/api/compose` (texto ou parâmetros; Brain opcional), `/api/experiments`, `/api/preferences`;
+  serve `studio/dist`.
+- `studio/` (React + TypeScript + Vite): biblioteca, compor, piano roll em canvas (regiões tonais,
+  seções, cifras, bateria), reprodução com cursor sincronizado, avaliação 1–5 por critério,
+  Crítico objetivo, painel de memória/recursos/experimentos.
+- `engines/composer.params_from_dict`: reconstrói `CompositionParams` gravados na memória.
+- `scripts/studio.ps1`; extra opcional `studio` no pyproject. 174 testes.
+
 ## 0.12.0 — 2026-12-03
 - `engines/critic/validation.py` + `scripts/critic_validation.py`: Spearman (postos médios),
   p-valor por permutação e IC bootstrap entre objetivo/componentes do Crítico e notas humanas;

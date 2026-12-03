@@ -75,6 +75,24 @@ class CompositionParams:
     rhythm_temperature: float = 1.0
 
 
+def params_from_dict(d: dict) -> CompositionParams:
+    """Inversa de dataclasses.asdict(CompositionParams) (ex.: parâmetros gravados na memória).
+    Campos desconhecidos são rejeitados; ausentes assumem o padrão (registros antigos)."""
+    known = set(CompositionParams.__dataclass_fields__)
+    extra = set(d) - known
+    if extra:
+        raise ValueError(f"parâmetros desconhecidos: {sorted(extra)}")
+    kw = dict(d)
+    if "form" in kw:
+        kw["form"] = [SectionSpec(**s) for s in kw["form"]]
+    if "instruments" in kw:
+        kw["instruments"] = {k: InstrumentSpec(**v) for k, v in kw["instruments"].items()}
+    for k in ("kick", "snare", "hat", "polyrhythm", "modulation", "counterpoint_range"):
+        if kw.get(k) is not None:
+            kw[k] = tuple(kw[k])
+    return CompositionParams(**kw)
+
+
 def _neural_cells(p: CompositionParams) -> tuple[tuple[float, ...], tuple[float, ...]]:
     """Ritmos dos dois motivos (1 compasso cada) amostrados na CPU (determinístico por seed).
     PyTorch e o checkpoint só são exigidos quando rhythm_model == "neural"."""

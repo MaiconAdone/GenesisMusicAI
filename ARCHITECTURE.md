@@ -9,7 +9,9 @@ engines          (rhythm, harmonic, melody, critic, synthesis, composer)
       ↑
 core/gmr         (schema compartilhado; importado por composer/critic/synthesis)
       ↑
-scripts / (futuro) core/brain, api, studio
+core/brain, core/memory
+      ↑
+scripts, api (FastAPI)  ←  studio (React/TS, só via HTTP)
 ```
 
 ## Camadas do MASTER_PROMPT × estado
@@ -70,6 +72,13 @@ pedido (texto | CompositionParams)
 ```
 Limites: candidatos por rodada, rodadas, tempo. A trilha (`trace`) e o ranking vão para o
 manifesto (`compose.py --brain`) e para `GMR.constraints["brain"]`.
+
+## v0.13: Genesis Studio
+`api/server.py` (`create_app(db_path, out_dir)`) é uma camada fina sobre composer, Brain, Crítico,
+síntese e memória; não contém lógica musical. Abrir composição: cache → `.gmr.json` gravado →
+regeneração por `params_from_dict` (id e impressão digital conferidos). Áudio: MP3 da síntese
+própria em `outputs/studio/<id>/`, gerado sob demanda. `studio/` (React + TS + Vite) só fala com a
+API; em desenvolvimento o Vite faz proxy de `/api` para `:8765`.
 
 ## GMR (v0.2.0 adiciona `key_regions`)
 `core/gmr/schema.py`: GMR{id, seed, key, scale, tuning, bpm, time_signature, sections[], chords[],

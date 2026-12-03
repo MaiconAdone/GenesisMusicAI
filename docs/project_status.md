@@ -1,5 +1,23 @@
 # Status do projeto
 
+## 2026-12-03 — v0.13.0: Genesis Studio v0.1
+- `pytest`: **174 passed**; `ruff`: limpo; `npm run build` (tsc estrito + Vite): limpo.
+- `api/server.py` (FastAPI): saúde, recursos, biblioteca, abrir composição, áudio MP3, compor
+  (texto ou parâmetros, com Brain opcional), avaliar, experimentos e preferências. 6 testes com
+  TestClient em banco temporário (compor → abrir → áudio → avaliar; validação 422; regeneração).
+- `params_from_dict`: as 10 composições da memória real regeneram com o mesmo id; no navegador, uma
+  composição sem `.gmr.json` (A/B de ritmo neural) foi regenerada com impressão digital conferida.
+- Interface (`studio/`, React 19 + TypeScript + Vite 7): verificada no navegador embutido — piano
+  roll com regiões tonais, seções (cor = tensão), cifras com grafia enarmônica e bateria; reprodução
+  com cursor sincronizado (3,95 s ↔ cursor no tempo correspondente) e busca por clique; trilhas
+  ocultáveis; zoom; formulário de avaliação; Crítico objetivo com componentes; painel com
+  memória, recursos, médias e experimentos. 0 erros no console.
+- Não testado no navegador (para não gravar dados fictícios na memória real): envio de avaliação
+  e compor pela interface — cobertos pelos testes da API.
+- Limitações: sem edição de notas; sem waveform/Tone.js/Three.js; primeira reprodução de uma
+  composição antiga renderiza o MP3 (alguns segundos); sem A/B cego na interface ainda; servidor
+  sem autenticação (apenas 127.0.0.1).
+
 ## 2026-12-03 — v0.12.0: validação do Crítico e reparo local
 - `pytest`: **168 passed**; `ruff`: limpo.
 - Avaliações humanas na memória: 6 (3 pares A/B de ritmo; tags `ab_rhythm_v2`, `chave_aberta` —

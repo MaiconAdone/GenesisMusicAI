@@ -58,3 +58,6 @@
 | 2026-12-03 | Sem bateria quando instrumentos são listados sem percussão | exemplo camerístico do MASTER_PROMPT | sempre bateria | pedido ambíguo |
 | 2026-12-03 | Polirritmia a:b na harmonia × baixo (não só na percussão) | 3:2 audível também sem bateria | só rim na bateria | muda saída da v0.1 |
 | 2026-12-02 | Saltos melódicos > oitava dobrados para dentro da oitava | restrição de cantabilidade detectada por teste | penalizar no crítico | reduz alcance |
+| 2026-12-03 | Studio = FastAPI local + React/TS/Vite; áudio renderizado no servidor (MP3 da síntese própria) e piano roll em canvas | o que se ouve é o mesmo áudio exportado/avaliado; sem segunda síntese no navegador | Tone.js (§21), WaveSurfer, Three.js | sem edição em tempo real; primeiro play renderiza (~s) |
+| 2026-12-03 | Studio reabre composições pelo .gmr.json salvo ou regenera por params_from_dict e confere id + impressão digital | memória guarda parâmetros, não a GMR; determinismo permite reconstruir | gravar a GMR no SQLite | reparadas sem arquivo ficam indisponíveis (409) |
+| 2026-12-03 | API só em 127.0.0.1, sem autenticação | uso local de uma pessoa | auth/CORS | não expor em rede |

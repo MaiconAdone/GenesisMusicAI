@@ -9,7 +9,7 @@
 | 4 — Modelos neurais | **Em andamento**: Genesis Rhythm v2 condicionado, integrado ao compositor (opcional) |
 | 5 — Genesis Brain | **Iniciada v0.1**: máquina de estados, Crítico/Recursos/Memória como agentes-ferramenta; sem LangGraph |
 | 6 — Evolutiva | Não iniciada |
-| 7 — Studio | Não iniciada |
+| 7 — Studio | **Iniciada v0.1** (v0.13.0): API local + interface com biblioteca, compor, piano roll, reprodução sincronizada, avaliação e painel. Faltam edição, waveform, comparação A/B cega na interface |
 | 8 — Produção avançada | Não iniciada |
 | 9 — Evolução | Não iniciada |
 
@@ -33,4 +33,7 @@
 12. ~~Ferramenta de validação do Crítico e reparo local.~~ feito (v0.12.0). **Bloqueado por
     dados:** com 6 avaliações o objetivo correlaciona *negativamente* com a nota (ρ = −0,85,
     p = 0,07, insuficiente). Coletar ≥ 20 avaliações cegas antes de mexer nos pesos.
-13. Studio (Fase 7): interface local (piano roll, reprodução, avaliação) sobre a GMR.
+13. ~~Studio (Fase 7): interface local (piano roll, reprodução, avaliação) sobre a GMR.~~ feito
+    (v0.13.0, `scripts\studio.ps1`).
+14. Studio: sessão de A/B cego na interface (sorteio de ordem por seed, chave oculta até avaliar)
+    para destravar o item 12 com ≥ 20 avaliações cegas.

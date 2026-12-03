@@ -1,0 +1,81 @@
+from dataclasses import asdict
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient
+
+from api.server import create_app
+from core.memory.store import GenesisMemory
+from engines.composer.composer import CompositionParams, compose, params_from_dict
+
+
+def test_params_from_dict_roundtrip():
+    p = CompositionParams(key="D", scale="minor", seed=7, modulation=("F", "major"),
+                         counterpoint=True)
+    q = params_from_dict(asdict(p))
+    assert q == p
+    assert compose(q).id == compose(p).id
+
+
+def test_params_from_dict_rejects_unknown():
+    with pytest.raises(ValueError, match="desconhecidos"):
+        params_from_dict({"key": "C", "nao_existe": 1})
+
+
+@pytest.fixture
+def client(tmp_path):
+    app = create_app(db_path=tmp_path / "m.db", out_dir=tmp_path / "out", serve_ui=False)
+    return TestClient(app)
+
+
+def test_health_and_resources(client):
+    assert client.get("/api/health").json()["status"] == "ok"
+    r = client.get("/api/resources").json()
+    assert "heuristic" in r["harmony_models"] and "cells" in r["rhythm_models"]
+    assert r["memory"]["compositions"] == 0
+
+
+def test_compose_open_audio_rate(client, tmp_path):
+    r = client.post("/api/compose", json={"key": "G", "scale": "major", "bpm": 110, "seed": 3})
+    assert r.status_code == 200, r.text
+    cid = r.json()["id"]
+    assert [c["id"] for c in client.get("/api/compositions").json()] == [cid]
+
+    d = client.get(f"/api/compositions/{cid}").json()
+    assert d["gmr"]["key"] == "G major" and d["origin"]["verified"]
+    assert d["gmr"]["tracks"] and d["gmr"]["beats"] > 0
+    assert len(d["gmr"]["progression"]) == len(d["gmr"]["chords"])
+    assert 0 <= d["critic"]["objective"] <= 1 and d["critic"]["components"]
+
+    a = client.get(f"/api/compositions/{cid}/audio")
+    assert a.status_code == 200 and a.headers["content-type"] == "audio/mpeg" and len(a.content) > 1000
+
+    e = client.post(f"/api/compositions/{cid}/evaluations",
+                    json={"overall": 4, "melody": 5, "decision": "approved", "tags": ["t"]})
+    assert e.status_code == 200, e.text
+    assert e.json()["evaluations"][0]["overall"] == 4
+    assert client.post(f"/api/compositions/{cid}/evaluations", json={"overall": 9}).status_code == 422
+    assert client.post(f"/api/compositions/{cid}/evaluations",
+                       json={"overall": 3, "decision": "talvez"}).status_code == 422
+
+
+def test_reopen_by_regeneration_is_verified(tmp_path):
+    """Composição gravada sem arquivo GMR (ex.: via compose.py) é regenerada e conferida."""
+    db = tmp_path / "m.db"
+    from engines.critic.metrics import evaluate
+    g = compose(CompositionParams(key="A", scale="minor", seed=11))
+    g.metrics = evaluate(g)
+    GenesisMemory(db).record_composition(g, {})
+    c = TestClient(create_app(db_path=db, out_dir=tmp_path / "out", serve_ui=False))
+    d = c.get(f"/api/compositions/{g.id}").json()
+    assert d["origin"] == {"source": "regenerado", "verified": True}
+    assert c.get("/api/compositions/inexistente").status_code == 404
+
+
+def test_compose_from_prompt(client):
+    r = client.post("/api/compose", json={"prompt": "uma peça em ré menor, 90 bpm", "seed": 1})
+    assert r.status_code == 200, r.text
+    assert r.json()["request"]["text"]
+    d = client.get(f"/api/compositions/{r.json()['id']}").json()
+    assert d["gmr"]["key"] == "D minor" and d["gmr"]["bpm"] == 90

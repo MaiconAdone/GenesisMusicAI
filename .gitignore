@@ -12,3 +12,6 @@ outputs/
 *.egg-info/
 memory/*.db
 memory/*.db-journal
+studio/node_modules/
+studio/dist/
+*.tsbuildinfo

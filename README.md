@@ -1,6 +1,6 @@
 # Genesis Music AI
 
-IA musical neuro-simbólica local. Estado atual: **v0.12.0** — núcleo científico (Fase 1),
+IA musical neuro-simbólica local. Estado atual: **v0.13.0** — núcleo científico (Fase 1),
 compositor algorítmico determinístico (modulação, P/L/R, contramelodia), MusicXML/FLAC/MP3 e
 memória SQLite com avaliação humana. PyTorch CUDA (opcional, `setup.ps1 -Gpu`); primeiro modelo neural:
 Genesis Rhythm v2 (Transformer condicionado em métrica e harmonia; `--rhythm-model neural`).
@@ -17,6 +17,11 @@ Avaliar e consultar (memória em `memory/genesis.db`):
 .venv\Scripts\python.exe scripts\memory.py list
 .venv\Scripts\python.exe scripts\memory.py rate <id> --overall 4 --melody 3 --decision approved --comment "bom clímax"
 .venv\Scripts\python.exe scripts\memory.py prefs
+```
+Genesis Studio (interface local: biblioteca, compor, piano roll, ouvir e avaliar; requer Node.js
+para compilar a interface na primeira vez):
+```powershell
+.\scripts\studio.ps1             # http://127.0.0.1:8765
 ```
 O parser é determinístico (sem LLM); o que o pedido menciona e ainda não é suportado aparece em
 `request.unsupported` no manifesto.

@@ -1,0 +1,218 @@
+"""Genesis Studio API (FastAPI): compor, abrir, ouvir e avaliar composições — tudo local.
+
+  .venv\\Scripts\\python.exe -m uvicorn api.server:app --port 8765
+  (ou scripts\\studio.ps1, que também compila a interface em studio/dist)
+
+Composições da memória são reabertas pelo GMR salvo ou regeneradas deterministicamente a partir
+dos parâmetros gravados; a regeneração é conferida pelo id e pela impressão digital do conteúdo.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from core.brain.brain import BRAIN_VERSION, BrainConfig, GenesisBrain
+from core.brain.resources import detect
+from core.gmr.schema import GMR
+from core.memory.store import CRITERIA, DECISIONS, DEFAULT_DB, GenesisMemory, gmr_fingerprint
+from core.reasoning.nl_parser import parse
+from engines.composer.composer import CompositionParams, compose, params_from_dict
+from engines.critic.metrics import evaluate
+from engines.critic.score import score as critic_score
+from engines.notation.musicxml import spelled_progression
+from engines.synthesis.render import export_audio
+
+API_VERSION = "0.1.0"
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "studio" / "dist"
+
+
+class ComposeRequest(BaseModel):
+    prompt: str | None = Field(None, max_length=2000)
+    key: str = "C"
+    scale: str = "major"
+    bpm: float = Field(100, ge=30, le=240)
+    seed: int = Field(42, ge=0)
+    harmony_model: str = "heuristic"
+    rhythm_model: str = "cells"
+    brain: bool = False
+    candidates: int = Field(4, ge=1, le=16)
+    rounds: int = Field(2, ge=1, le=5)
+    repair: bool = False
+
+
+class EvaluationRequest(BaseModel):
+    overall: int = Field(ge=1, le=5)
+    melody: int | None = Field(None, ge=1, le=5)
+    harmony: int | None = Field(None, ge=1, le=5)
+    rhythm: int | None = Field(None, ge=1, le=5)
+    form: int | None = Field(None, ge=1, le=5)
+    originality: int | None = Field(None, ge=1, le=5)
+    decision: str = "neutral"
+    comment: str | None = Field(None, max_length=2000)
+    tags: list[str] = []
+    evaluator: str = "user"
+
+
+def gmr_view(g: GMR) -> dict:
+    """Tudo o que o piano roll precisa, sem métricas volumosas."""
+    return {
+        "id": g.id, "title": g.title, "key": g.key_name, "scale": g.scale, "bpm": g.bpm,
+        "time_signature": list(g.time_signature),
+        "beats": max((n.start + n.duration for t in g.tracks for n in t.notes), default=0.0),
+        "sections": [s.model_dump() for s in g.sections],
+        "key_regions": [r.model_dump() for r in g.key_regions],
+        "chords": [{"start": c.start, "duration": c.duration, "symbol": c.symbol,
+                    "function": c.function} for c in g.chords],
+        "progression": spelled_progression(g),
+        "tracks": [{"name": t.name, "role": t.role, "program": t.program, "is_drum": t.is_drum,
+                    "notes": [[n.pitch, n.start, n.duration, n.velocity] for n in t.notes]}
+                   for t in g.tracks],
+    }
+
+
+def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "studio",
+               serve_ui: bool = True) -> FastAPI:
+    app = FastAPI(title="Genesis Studio API", version=API_VERSION)
+    mem = GenesisMemory(db_path)
+    cache: dict[str, GMR] = {}
+
+    def load_gmr(cid: str) -> tuple[GMR, dict]:
+        rec = mem.get_composition(cid)
+        if rec is None:
+            raise HTTPException(404, f"composição {cid!r} não encontrada")
+        if rec["id"] in cache:
+            return cache[rec["id"]], {"source": "cache", "verified": True}
+        for path in rec["files"].values():
+            if str(path).endswith(".gmr.json") and Path(path).is_file():
+                g = GMR.model_validate_json(Path(path).read_text(encoding="utf-8"))
+                if not g.metrics:
+                    g.metrics = evaluate(g)
+                cache[g.id] = g
+                return g, {"source": "arquivo", "verified": g.id == rec["id"]}
+        try:
+            g = compose(params_from_dict(rec["params"]))
+        except (ValueError, FileNotFoundError, RuntimeError) as exc:
+            raise HTTPException(409, f"não foi possível regenerar: {exc}") from exc
+        if g.id != rec["id"]:
+            raise HTTPException(409, "regeneração produziu outro id (ex.: candidato reparado); "
+                                     "GMR original não está salvo")
+        g.metrics = evaluate(g)
+        verified = gmr_fingerprint(g) == rec["gmr_sha256"]
+        cache[g.id] = g
+        return g, {"source": "regenerado", "verified": verified}
+
+    def audio_path(g: GMR) -> Path:
+        p = out_dir / g.id / f"{g.id}.mp3"
+        if not p.is_file():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            export_audio(g, p.with_suffix(""), ["mp3"])
+        return p
+
+    @app.get("/api/health")
+    def health() -> dict:
+        return {"status": "ok", "api_version": API_VERSION, "brain_version": BRAIN_VERSION}
+
+    @app.get("/api/resources")
+    def resources() -> dict:
+        r = detect()
+        counts = {k: v for k, v in mem.stats().items() if k in ("compositions", "evaluations",
+                                                                 "experiments")}
+        return {"harmony_models": list(r.harmony_models), "rhythm_models": list(r.rhythm_models),
+                "notes": list(r.notes), "memory": counts, "criteria": list(CRITERIA),
+                "decisions": list(DECISIONS)}
+
+    @app.get("/api/compositions")
+    def compositions(limit: int = 100) -> list[dict]:
+        return mem.list_compositions(limit=min(max(limit, 1), 500))
+
+    @app.get("/api/compositions/{cid}")
+    def composition(cid: str) -> dict:
+        g, origin = load_gmr(cid)
+        rec = mem.get_composition(cid)
+        return {"record": {k: rec[k] for k in ("id", "title", "key_name", "scale", "bpm", "bars",
+                                               "seed", "duration_s", "request_text", "features",
+                                               "composer_version")},
+                "origin": origin, "gmr": gmr_view(g), "critic": asdict(critic_score(g.metrics)),
+                "evaluations": mem.evaluations_for(cid)}
+
+    @app.get("/api/compositions/{cid}/audio")
+    def audio(cid: str) -> FileResponse:
+        g, _ = load_gmr(cid)
+        return FileResponse(audio_path(g), media_type="audio/mpeg")
+
+    @app.post("/api/compositions/{cid}/evaluations")
+    def rate(cid: str, ev: EvaluationRequest) -> dict:
+        if mem.get_composition(cid) is None:
+            raise HTTPException(404, f"composição {cid!r} não encontrada")
+        if ev.decision not in DECISIONS:
+            raise HTTPException(422, f"decision deve ser um de {DECISIONS}")
+        scores = {c: getattr(ev, c) for c in CRITERIA if c != "overall" and getattr(ev, c)}
+        try:
+            eid = mem.add_evaluation(cid, ev.overall, evaluator=ev.evaluator, decision=ev.decision,
+                                     comment=ev.comment, tags=ev.tags, **scores)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"id": eid, "evaluations": mem.evaluations_for(cid)}
+
+    @app.post("/api/compose")
+    def compose_endpoint(req: ComposeRequest) -> dict:
+        t0 = time.perf_counter()
+        request = None
+        if req.prompt:
+            request = parse(req.prompt, default_seed=req.seed)
+            params = request.params
+        else:
+            params = CompositionParams(key=req.key, scale=req.scale, bpm=req.bpm, seed=req.seed)
+        params.harmony_model, params.rhythm_model = req.harmony_model, req.rhythm_model
+        brain = None
+        try:
+            if req.brain:
+                fix = tuple(k for k, d in (("harmony_model", "heuristic"), ("rhythm_model", "cells"))
+                            if getattr(params, k) != d)
+                res = GenesisBrain(BrainConfig(candidates_per_round=req.candidates,
+                                               max_rounds=req.rounds, repair=req.repair),
+                                   memory=mem).run(params, fix=fix)
+                g, brain = res.best.gmr, res.report()
+            else:
+                g = compose(params)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        g.metrics = evaluate(g)
+        if request:
+            g.constraints["request"] = {"text": request.text, "recognized": request.recognized,
+                                        "unsupported": request.unsupported}
+        d = out_dir / g.id
+        d.mkdir(parents=True, exist_ok=True)
+        gpath = d / f"{g.id}.gmr.json"
+        gpath.write_text(g.model_dump_json(), encoding="utf-8")
+        apath = audio_path(g)
+        mem.record_composition(g, {gpath.name: str(gpath), apath.name: str(apath)})
+        cache[g.id] = g
+        return {"id": g.id, "seconds": round(time.perf_counter() - t0, 2),
+                "request": g.constraints.get("request"), "brain": brain,
+                "params": asdict(params) if not req.brain else None}
+
+    @app.get("/api/experiments")
+    def experiments() -> list[dict]:
+        return [{"id": e["id"], "name": e["name"], "created_at": e["created_at"],
+                 "hypothesis": e["hypothesis"], "conclusion": e["conclusion"]}
+                for e in reversed(mem.list_experiments())]
+
+    @app.get("/api/preferences")
+    def preferences() -> dict:
+        return mem.preference_summary()
+
+    if serve_ui and DIST.is_dir():
+        app.mount("/", StaticFiles(directory=DIST, html=True), name="studio")
+    return app
+
+
+app = create_app()
