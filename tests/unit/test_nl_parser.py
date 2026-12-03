@@ -28,8 +28,8 @@ def test_master_prompt_example():
     assert [s.name for s in p.form] == ["intro", "A", "B", "A2", "outro"]
     tens = {s.name: s.tension for s in p.form}
     assert tens["B"] == max(tens.values()) and tens["intro"] < 0.2 and tens["outro"] < 0.2
-    assert r.recognized["modulation_requested"] == "F major"
-    assert any("modulacao" in u for u in r.unsupported)  # declarado, não ignorado
+    assert p.modulation == ("F", "major") and r.recognized["modulation"] == "F major"
+    assert r.unsupported == []
 
 
 @pytest.mark.parametrize("text,key,scale", [
@@ -80,11 +80,19 @@ def test_unsupported_reported():
     assert "pentatonica" in joined and "voz/letra" in joined and "partitura" in joined
 
 
+def test_reharmonization_flag():
+    assert parse("com reharmonização").params.plr_reharm_prob == 0.6
+    assert parse("sem reharmonização").params.plr_reharm_prob == 0.0
+    assert parse("modulação para algum lugar").unsupported
+
+
 def test_example_composes_with_constraints():
     r = parse(EXAMPLE)
     g = compose(r.params)
     m = evaluate(g)
     assert m["constraint_satisfaction"] == 1.0
+    assert m["constraints"]["modulation_ok"] is True
+    assert m["tonal_regions"] == ["D minor", "F major", "D minor"]
     assert {t.name for t in g.tracks} == {"Piano", "Cello", "Strings"}
     assert m["harmony"]["secondary_dominants"] > 0
     # 3:2 real: no B (tensao >= 0.6) a harmonia ataca em tercinas e o baixo em seminimas

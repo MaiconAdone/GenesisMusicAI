@@ -1,4 +1,4 @@
-"""Interpretacao deterministica de pedidos em linguagem natural (PT/EN) -> CompositionParams.
+﻿"""Interpretacao deterministica de pedidos em linguagem natural (PT/EN) -> CompositionParams.
 
 Sem LLM: regras e expressoes regulares auditaveis. Tudo que o pedido menciona e o sistema ainda
 nao suporta vai para `unsupported` (nunca e ignorado em silencio).
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from engines.composer.composer import CompositionParams, InstrumentSpec, SectionSpec
 
-PARSER_VERSION = "0.1.0"
+PARSER_VERSION = "0.2.0"
 
 _NOTE_PT = {"do": "C", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
 _ACC = {"sustenido": "#", "#": "#", "sharp": "#", "-sharp": "#",
@@ -137,9 +137,11 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
         rec["key"] = f"{p.key} {p.scale}"
     if mod:
         target = [k for k in keys if k[0] >= mod.end()]
-        dest = f"{target[0][1]} {target[0][2]}" if target else "?"
-        rec["modulation_requested"] = dest
-        unsupported.append(f"modulacao para {dest} (Tonal Navigation ainda nao implementado)")
+        if target:
+            p.modulation = (target[0][1], target[0][2])
+            rec["modulation"] = f"{target[0][1]} {target[0][2]}"
+        else:
+            unsupported.append("modulacao sem tonalidade-alvo reconhecida")
     for word in _UNSUPPORTED_SCALES:
         if word in t:
             unsupported.append(f"escala '{word}' (compositor atual requer escala heptatonica)")
@@ -201,8 +203,13 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
         rec["polyrhythm"] = f"{a}:{b}"
     if re.search(r"desenvolvimento motivico|motivic development|variac", t):
         rec["motivic_development"] = True  # ja nativo no compositor (motivo + variacoes)
+    if re.search(r"reharmoniz|neo-?riemann|\bplr\b", t):
+        p.plr_reharm_prob = 0.6
+        rec["plr_reharmonization"] = True
+    if re.search(r"sem reharmoniz", t):
+        p.plr_reharm_prob = 0.0
     for feat, label in ((r"contraponto|counterpoint", "contraponto"),
-                        (r"reharmoniz", "reharmonizacao"), (r"\bletra|lyrics|\bvoz\b|cantad", "voz/letra"),
+                        (r"\bletra|lyrics|\bvoz\b|cantad", "voz/letra"),
                         (r"harmonia negativa|negative harmony", "harmonia negativa"),
                         (r"\bmp3\b|\bflac\b", "exportacao MP3/FLAC"),
                         (r"partitura|musicxml|score", "partitura/MusicXML")):

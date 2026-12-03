@@ -16,7 +16,7 @@
 ## Próximas tarefas (ordem)
 1. ~~Commit inicial do repositório.~~ feito
 2. ~~Interpretação de pedido em linguagem natural → `CompositionParams`.~~ feito (v0.2.0, `core/reasoning/nl_parser.py`)
-3. Modulação (tonal navigation) e reharmonização por P/L/R.
+3. ~~Modulação (tonal navigation) e reharmonização por P/L/R.~~ feito (v0.3.0)
 4. Contraponto de 1ª espécie e contramelodia.
 5. Exportação MusicXML (music21) e FFmpeg para MP3/FLAC.
 6. Memória SQLite de composições e avaliações humanas.

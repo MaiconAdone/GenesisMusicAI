@@ -32,7 +32,12 @@ fortes ancorados em notas do acorde, saltos ≤ oitava) → cordas com conduçã
 baixo (fundamental, quinta, aproximação cromática) → bateria euclidiana (+ 3:2 em tensão ≥ 0,6)
 → GMR validada → crítico → MIDI/WAV/JSON + manifesto.
 
-## GMR v0.1.0
+## v0.3: modulação e reharmonização
+Seção B: `tonal_navigation.plan_modulation` → [pivô,] V7(nova) → nova tônica (protegida) → Markov na
+nova tonalidade → V7 da tônica principal (retorno). A2: `transformation.plr_reharmonize` antes dos
+V7 secundários/SubV7. Regiões tonais registradas em `GMR.key_regions` e usadas pelo crítico.
+
+## GMR (v0.2.0 adiciona `key_regions`)
 `core/gmr/schema.py`: GMR{id, seed, key, scale, tuning, bpm, time_signature, sections[], chords[],
 tracks[notes[]], constraints, provenance, metrics}. Tempo em beats; altura MIDI `float`
 (preparado para microtonalidade); valida contiguidade de seções e notas dentro da forma.

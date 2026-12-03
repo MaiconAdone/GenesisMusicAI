@@ -21,6 +21,9 @@
 | Euclidiano E(k,n) | onset em i ⇔ (i·k mod n) < k | `rhythm.euclidean` | IOIs de tresillo, cinquillo, E(7,16) |
 | Polirritmia a:b | grade = MMC(a,b) | `rhythm.polyrhythm` | 3:2 → grade 6 |
 | Progressão | cadeia de Markov de 1ª ordem sobre graus, pesos heurísticos (T→S→D→T) | `harmonic.FUNCTIONAL_MARKOV` | determinismo por seed |
+| Distância tonal | |S₁∩S₂| notas comuns; distância no ciclo de quintas entre relativas maiores | `modulation.key_distance` | Dm/F: 7 e 0; C/F#: 2 e 6 |
+| Acorde-pivô | interseção dos campos harmônicos (tríades), ordenada pela função na nova tonalidade | `pivot_chords` | Dm→F: Gm (iv=ii) |
+| Reharmonização | substituição por P/L/R (1 voz move ≤ 2 st) | `reharm.plr_reharmonize` | parcimônia verificada |
 | Entropia | H=−Σ p log2 p | `critic.entropy` | |
 
 **Atenção:** os pesos de Markov são heurísticos (não aprendidos). Validade matemática ≠ qualidade estética.

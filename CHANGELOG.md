@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 — 2026-12-03
+- `engines/tonal_navigation` 0.1.0: distância entre tonalidades (notas comuns, ciclo de quintas),
+  acordes-pivô com dupla função (preferência ii/IV na nova tonalidade), plano de modulação por pivô
+  ou direta (V7 da nova tonalidade quando não há pivô).
+- `engines/transformation` 0.1.0: reharmonização neo-riemanniana P/L/R (preserva início, cadência e
+  acordes estruturais marcados).
+- Composer 0.3.0: modulação na seção B (pivô → V7 → nova tônica → … → V7 da tonalidade principal),
+  melodia na escala da região; A2 reharmonizado por P/L/R (prob. 0,3 padrão).
+- GMR 0.2.0: `key_regions` (regiões tonais com tipo de modulação).
+- Crítico: escala por região, evidência de modulação (`modulation_ok` = cadência autêntica V7→I na
+  nova tonalidade), contagem de pivôs e substituições P/L/R.
+- Parser 0.2.0: "modulação para X" e "reharmonização" agora suportados.
+- Correção: V7 secundário não substitui mais acordes estruturais marcados (ex.: nova tônica).
+- 72 testes.
+
 ## 0.2.0 — 2026-12-03
 - `core/reasoning/nl_parser.py` v0.1.0: pedido em PT/EN → `CompositionParams` por regras auditáveis
   (tonalidade/modo, BPM ou termos de andamento, duração → compassos, forma e tensão, instrumentos

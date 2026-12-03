@@ -1,5 +1,14 @@
 # Status do projeto
 
+## 2026-12-03 — v0.3.0: modulação e reharmonização P/L/R
+- `pytest`: **72 passed**; `ruff`: limpo. Modulação validada em 6 pares de tonalidades × 8 seeds
+  (relativas, vizinhas, homônimas relativas, distante sem pivô C→F#): 100% das restrições.
+- Exemplo §23 regenerado (`outputs/compositions/prompt_D_minor_seed42/`), agora sem itens não
+  atendidos: Ré menor → Fá maior (compassos 36–59, pivô Gm = iv/ii, cadência C7→Fmaj7) → Ré menor.
+  Restrições 1,0 (incl. `modulation_ok`); MIDI 1735/1735; notas de acorde em tempo forte 1,0;
+  na escala da região 0,897; 24 acordes distintos; 15 V7 secundários, 12 SubV7, 4 P/L/R;
+  condução média 2,72 st; 242 s, RMS −16,53 dBFS; composição 0,11 s, render 5,7 s.
+
 ## 2026-12-03 — v0.2.0: pedido em linguagem natural
 - `pytest`: **60 passed**; `ruff`: limpo.
 - Exemplo do MASTER_PROMPT §23 → `outputs/compositions/prompt_D_minor_seed42/`:

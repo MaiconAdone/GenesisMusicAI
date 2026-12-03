@@ -35,7 +35,16 @@ def evaluate(g: GMR) -> dict:
 
     strong = [n for n in mel if abs(n.start % 2.0) < 1e-9]
     ct_strong = sum(1 for n in strong if (c := chord_at(n.start)) and int(n.pitch) % 12 in c.pitch_classes)
-    in_scale = sum(1 for p in pitches if scale.contains(p))
+    bpb = g.beats_per_bar
+
+    def scale_at(t: float) -> Scale:
+        """Escala da regiao tonal vigente (modulacao); tonalidade principal se nao houver regioes."""
+        for r in g.key_regions:
+            if r.start_bar * bpb <= t < (r.start_bar + r.bars) * bpb:
+                return Scale(r.tonic, r.scale)
+        return scale
+
+    in_scale = sum(1 for n in mel if scale_at(n.start).contains(int(n.pitch)))
     chord_tones_any = sum(1 for n in mel if (c := chord_at(n.start)) and int(n.pitch) % 12 in c.pitch_classes)
 
     # repeticao: proporcao de trigramas intervalares repetidos (reuso motivico)
@@ -69,6 +78,10 @@ def evaluate(g: GMR) -> dict:
         "key_ok": g.constraints.get("key") == g.key_name,
         "final_chord_is_tonic": bool(g.chords) and g.chords[-1].root == g.key_tonic,
     }
+    modulation = None
+    if "modulation" in g.constraints:
+        modulation = _modulation_evidence(g)
+        constraints["modulation_ok"] = modulation["established"]
     return {
         "critic_version": ENGINE_VERSION,
         "melody": {
@@ -90,11 +103,33 @@ def evaluate(g: GMR) -> dict:
             "mean_voice_leading_semitones": round(sum(vl) / max(1, len(vl)), 3),
             "secondary_dominants": tags.get("secondary_dominant", 0),
             "tritone_substitutions": tags.get("tritone_sub", 0),
+            "plr_substitutions": tags.get("plr", 0),
+            "pivot_chords": tags.get("pivot", 0),
         },
+        "tonal_regions": [r.key_name for r in g.key_regions],
+        "modulation": modulation,
         "form": {"sections": per_section, "tension_velocity_correlation": corr},
         "constraints": constraints,
         "constraint_satisfaction": round(sum(constraints.values()) / len(constraints), 4),
     }
+
+
+def _modulation_evidence(g: GMR) -> dict:
+    """Modulacao estabelecida = existe regiao na tonalidade-alvo e, nela, um V7 de modulacao
+    seguido da nova tonica (cadencia autentica na nova tonalidade)."""
+    target = g.constraints["modulation"]
+    bpb = g.beats_per_bar
+    region = next((r for r in g.key_regions if r.key_name == target), None)
+    if region is None:
+        return {"target": target, "established": False, "reason": "regiao ausente"}
+    r0, r1 = region.start_bar * bpb, (region.start_bar + region.bars) * bpb
+    chords = [c for c in g.chords if r0 <= c.start < r1]
+    cadence = any("modulation_dominant" in a.tags and b.root == region.tonic and
+                  (a.root - b.root) % 12 == 7 for a, b in itertools.pairwise(chords))
+    pivot = next((c.symbol + " (" + c.function + ")" for c in chords if "pivot" in c.tags), None)
+    return {"target": target, "type": region.modulation, "start_bar": region.start_bar,
+            "bars": region.bars, "pivot": pivot, "authentic_cadence_in_new_key": cadence,
+            "established": cadence}
 
 
 def _pearson(x: list[float], y: list[float]) -> float | None:

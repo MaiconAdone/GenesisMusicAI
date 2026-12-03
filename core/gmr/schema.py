@@ -1,4 +1,4 @@
-"""Genesis Musical Representation (GMR) - schema versionado e validado (Pydantic v2).
+﻿"""Genesis Musical Representation (GMR) - schema versionado e validado (Pydantic v2).
 
 Tempo em beats (seminimas). Alturas em MIDI (float permitido para microtonalidade).
 """
@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-GMR_VERSION = "0.1.0"
+GMR_VERSION = "0.2.0"
 
 
 class Note(BaseModel):
@@ -52,6 +52,16 @@ class Section(BaseModel):
     tension: float = Field(0.5, ge=0, le=1)
 
 
+class KeyRegion(BaseModel):
+    """Regiao tonal (modulacao). start_bar/bars em compassos."""
+    start_bar: int = Field(ge=0)
+    bars: int = Field(gt=0)
+    tonic: int = Field(ge=0, le=11)
+    scale: str
+    key_name: str
+    modulation: str | None = None  # "pivot", "direct" ou None (tonalidade inicial)
+
+
 class Tuning(BaseModel):
     system: str = "12-EDO"
     divisions: int = 12
@@ -77,6 +87,7 @@ class GMR(BaseModel):
     bpm: float = Field(gt=0, le=400)
     time_signature: tuple[int, int] = (4, 4)
     sections: list[Section]
+    key_regions: list[KeyRegion] = []
     chords: list[ChordEvent]
     tracks: list[Track]
     constraints: dict = {}

@@ -63,8 +63,8 @@ def add_secondary_dominants(chords: list[Chord], rng: random.Random, prob: float
     out = list(chords)
     for i in range(len(out) - 1, 0, -1):
         target = out[i]
-        if i - 1 == 0 or target.function.upper() == "I":
-            continue  # preserva a tonica inicial; V7/I e o proprio V7
+        if i - 1 == 0 or target.function.upper() == "I" or out[i - 1].tags:
+            continue  # preserva tonica inicial e acordes estruturais marcados; V7/I e o proprio V7
         if target.quality in ("dim", "m7b5", "dim7", "aug", "augmaj7") or "secondary_dominant" in target.tags:
             continue
         if rng.random() < prob:
@@ -81,6 +81,8 @@ def contextual_tritone_subs(chords: list[Chord], rng: random.Random, prob: float
     for i in range(len(out) - 2, -1, -1):  # de tras para frente: o alvo ja e definitivo
         ch, nxt = out[i], out[i + 1]
         resolves = (ch.root - nxt.root) % 12 == 7
+        if "modulation_dominant" in ch.tags:
+            continue  # o V7 que estabelece a nova tonalidade e preservado
         if ch.quality == "7" and resolves and rng.random() < prob:
             out[i] = tritone_substitute(ch)
     return out

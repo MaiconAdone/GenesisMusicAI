@@ -25,6 +25,8 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/rhythm` | ritmos euclidianos, polirritmia (MMC), swing, humanização |
 | `engines/harmonic` | progressões funcionais (Markov), dominantes secundárias, SubV7 contextual |
 | `engines/melody` | motivos, sequência, inversão, retrógrado, aumentação, variação rítmica, realização |
+| `engines/tonal_navigation` | distância tonal, acordes-pivô, plano de modulação (pivô/direta) |
+| `engines/transformation` | reharmonização neo-riemanniana P/L/R |
 | `engines/composer` | forma com curva de tensão, 4 faixas (melodia, cordas, baixo, bateria) |
 | `engines/synthesis` | exportação MIDI (mido), WAV (síntese própria NumPy) e JSON |
 | `engines/critic` | métricas objetivas (escala, notas de acorde, entropia, condução, restrições) |

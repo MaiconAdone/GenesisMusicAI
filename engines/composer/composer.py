@@ -1,4 +1,4 @@
-﻿"""Compositor cientifico-algoritmico v0.1 (primeira entrega funcional).
+﻿"""Compositor cientifico-algoritmico (v0.3: modulacao por pivo e reharmonizacao P/L/R).
 
 Pipeline: parametros -> forma/tensao -> progressoes (Markov funcional + V7 secundarios + SubV7
 contextual) -> motivo e variacoes -> melodia -> acompanhamento com conducao parcimoniosa ->
@@ -12,16 +12,18 @@ import hashlib
 import random
 from dataclasses import asdict, dataclass, field
 
-from core.gmr.schema import GMR, ChordEvent, Note, Provenance, Section, Track, Tuning
+from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
 from engines.harmonic import progression as harm
 from engines.melody import motif as mel
 from engines.rhythm.rhythm import euclidean, polyrhythm
+from engines.tonal_navigation import modulation as nav
+from engines.transformation import reharm
 from scientific_core.geometry.tonal_geometry import nearest_voicing
 from scientific_core.mathematics.pitch import NOTE_NAMES, midi_to_freq, name_to_pc
 from scientific_core.music_theory.chords import Chord
 from scientific_core.music_theory.scales import Scale
 
-COMPOSER_VERSION = "0.2.0"
+COMPOSER_VERSION = "0.3.0"
 
 
 @dataclass
@@ -60,6 +62,8 @@ class CompositionParams:
         "bass": InstrumentSpec("Electric Bass", 33),
     })
     drums: bool = True
+    modulation: tuple[str, str] | None = None  # (tonica, escala) alvo, aplicada na secao B
+    plr_reharm_prob: float = 0.3  # reharmonizacao P/L/R na reexposicao (A2)
 
 
 def timbre_for(program: int, role: str) -> str:
@@ -96,15 +100,36 @@ def compose(p: CompositionParams) -> GMR:
     voicing = [57, 60, 64, 67]  # vozes iniciais (serao reconduzidas)
     bar = 0
 
+    new_scale = None
+    if p.modulation:
+        new_scale = Scale(name_to_pc(p.modulation[0]), p.modulation[1])
+        if new_scale == scale:
+            new_scale = None
+    regions: list[KeyRegion] = []
+
     for spec in p.form:
         sections.append(Section(name=spec.name, start_bar=bar, bars=spec.bars, tension=spec.tension))
-        chords = harm.functional_progression(scale, spec.bars, rng, sevenths=spec.tension > 0.3,
-                                             start=0 if spec.name != "B" else 5,
-                                             cadence=spec.name != "B")
+        sec_scale, mod_kind = scale, None
+        if spec.name == "B" and new_scale is not None and spec.bars >= 4:
+            # modulacao: [pivo,] V7 da nova -> nova tonica ... -> V7 da tonalidade principal (retorno)
+            sec_scale = new_scale
+            plan, mod_kind = nav.plan_modulation(scale, new_scale)
+            body = harm.functional_progression(new_scale, spec.bars - len(plan), rng,
+                                               sevenths=spec.tension > 0.3, start=0, cadence=False)
+            t = body[0]
+            body[0] = Chord(t.root, t.quality, t.function, tags=("new_tonic",))  # protegida
+            chords = plan + body
+        else:
+            chords = harm.functional_progression(scale, spec.bars, rng, sevenths=spec.tension > 0.3,
+                                                 start=0 if spec.name != "B" else 5,
+                                                 cadence=spec.name != "B")
         if spec.name == "B":  # semicadencia no V; definida ANTES das substituicoes (contexto correto)
             chords[-1] = Chord((tonic + 7) % 12, "7", "V")
+        if spec.name == "A2" and p.plr_reharm_prob > 0:  # reexposicao reharmonizada
+            chords = reharm.plr_reharmonize(chords, rng, p.plr_reharm_prob)
         chords = harm.add_secondary_dominants(chords, rng, p.secondary_dominant_prob * (0.5 + spec.tension))
         chords = harm.contextual_tritone_subs(chords, rng, p.tritone_sub_prob * spec.tension)
+        _add_region(regions, bar, spec.bars, sec_scale, mod_kind)
         theme = secondary_motif if spec.name == "B" else base_motif
         vel_base = int(55 + 50 * spec.tension)
 
@@ -157,7 +182,7 @@ def compose(p: CompositionParams) -> GMR:
             kind = "original" if i % 4 == 0 else rng.choice(mel.VARIATIONS)
             mot = mel.vary(theme, kind, rng)
             anchor = rng.choice([0, 2, 4]) + (2 if spec.tension > 0.6 else 0)
-            for pitch, st, du, strong in mel.realize(mot, scale, ch, t0, anchor, 72, 62, 86):
+            for pitch, st, du, strong in mel.realize(mot, sec_scale, ch, t0, anchor, 72, 62, 86):
                 # restricao de conducao: saltos > oitava sao dobrados para dentro da oitava
                 if melody_notes:
                     prev = int(melody_notes[-1].pitch)
@@ -175,6 +200,9 @@ def compose(p: CompositionParams) -> GMR:
     key_name = f"{NOTE_NAMES[tonic]} {p.scale}"
     pid = hashlib.sha1(f"{p.title}|{p.seed}|{COMPOSER_VERSION}".encode()).hexdigest()[:12]
     params = asdict(p)
+    constraints: dict = {"key": key_name, "bpm": p.bpm, "bars": bar}
+    if new_scale is not None:
+        constraints["modulation"] = f"{NOTE_NAMES[new_scale.tonic]} {new_scale.name}"
     tracks = []
     for ch_idx, (role, notes, gain) in enumerate((("melody", melody_notes, 0.9),
                                                   ("harmony", harmony_notes, 0.45),
@@ -187,12 +215,25 @@ def compose(p: CompositionParams) -> GMR:
                             timbre="drums", gain=0.7, notes=drum_notes))
     return GMR(id=pid, title=p.title, seed=p.seed, key_tonic=tonic, key_name=key_name, scale=p.scale,
                tuning=Tuning(), bpm=p.bpm, time_signature=(4, 4), sections=sections,
-               chords=chord_events, tracks=tracks,
-               constraints={"key": key_name, "bpm": p.bpm, "bars": bar},
+               key_regions=regions, chords=chord_events, tracks=tracks,
+               constraints=constraints,
                provenance=Provenance(generator=f"genesis.composer/{COMPOSER_VERSION}",
                                      engines={"harmonic": harm.ENGINE_VERSION,
-                                              "melody": mel.ENGINE_VERSION},
+                                              "melody": mel.ENGINE_VERSION,
+                                              "tonal_navigation": nav.ENGINE_VERSION,
+                                              "transformation": reharm.ENGINE_VERSION},
                                      parameters=params))
+
+
+def _add_region(regions: list[KeyRegion], start: int, bars: int, s: Scale, kind: str | None) -> None:
+    """Acrescenta compassos a regiao tonal corrente ou abre uma nova (modulacao/retorno)."""
+    if regions and regions[-1].tonic == s.tonic and regions[-1].scale == s.name:
+        regions[-1].bars += bars
+        return
+    if regions and kind is None:
+        kind = "return"
+    regions.append(KeyRegion(start_bar=start, bars=bars, tonic=s.tonic, scale=s.name,
+                             key_name=f"{NOTE_NAMES[s.tonic]} {s.name}", modulation=kind))
 
 
 def _note(pitch: int, start: float, dur: float, vel: int) -> Note:
