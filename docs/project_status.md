@@ -1,5 +1,19 @@
 # Status do projeto
 
+## 2026-12-03 — v0.5.0: MusicXML, FLAC, MP3, OGG e stems
+- `pytest`: **108 passed**; `ruff`: limpo.
+- MusicXML: roundtrip exato (notas, ataques e durações quantizadas) em 6 composições completas
+  (contramelodia + modulação + bateria); todos os compassos somam 4 tempos; mudança de armadura na
+  região modulante; tercinas da polirritmia 3:2 com `time-modification`.
+- Exemplo §23 (`outputs/compositions/prompt_D_minor_seed42/`): MusicXML com 4 partes e 1888 notas
+  (0 compassos inválidos); WAV 42,7 MB, FLAC 5,4 MB, MP3 1,8 MB (242 s, 44,1 kHz, estéreo); stems;
+  restrições 1,0. Composição 0,32 s; renderização + gravação 11,8 s; pico de alocação 899 MB
+  (stems em float64).
+- WAV e FLAC bit-idênticos após decodificação (testado).
+- Limitações: notação sem dinâmicas/articulações/cifras `<harmony>`; uma voz por pauta (notas
+  sobrepostas de durações diferentes são truncadas); MP3 com taxa padrão da libsndfile; não
+  validado contra o XSD oficial nem aberto em MuseScore nesta sessão.
+
 ## 2026-12-03 — v0.4.0: contraponto de 1ª espécie e contramelodia
 - `pytest`: **89 passed**; `ruff`: limpo.
 - Contraponto estrito: 640/640 casos válidos (8 escalas × 40 seeds × acima/abaixo, cantus de 8–14

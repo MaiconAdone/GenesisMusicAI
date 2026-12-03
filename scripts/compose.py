@@ -20,7 +20,8 @@ sys.path.insert(0, str(ROOT))
 from core.reasoning.nl_parser import parse
 from engines.composer.composer import COMPOSER_VERSION, CompositionParams, compose
 from engines.critic.metrics import evaluate
-from engines.synthesis.render import read_midi_notes, to_json, to_midi, to_wav
+from engines.notation.musicxml import read_musicxml, spelled_progression, to_musicxml
+from engines.synthesis.render import AUDIO_FORMATS, export_audio, read_midi_notes, to_json, to_midi
 
 
 def sha256(p: Path) -> str:
@@ -35,7 +36,10 @@ def main() -> int:
     ap.add_argument("--bpm", type=float, default=96)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default=str(ROOT / "outputs" / "compositions"))
-    ap.add_argument("--no-wav", action="store_true")
+    ap.add_argument("--no-wav", action="store_true", help="nao renderiza audio")
+    ap.add_argument("--formats", default="wav,flac,mp3,musicxml",
+                    help="lista: wav, flac, mp3, ogg, musicxml (MIDI e JSON sempre)")
+    ap.add_argument("--stems", action="store_true", help="grava um WAV por faixa em stems/")
     ap.add_argument("--prompt", help="pedido em linguagem natural (substitui key/scale/bpm/title)")
     a = ap.parse_args()
 
@@ -68,21 +72,38 @@ def main() -> int:
     expected = sum(len(t.notes) for t in g.tracks)
     g.metrics["midi_roundtrip"] = {"expected_notes": expected, "read_notes": len(roundtrip),
                                    "valid": len(roundtrip) == expected}
+    formats = [f.strip().lower() for f in a.formats.split(",") if f.strip()]
+    if a.no_wav:
+        formats = [f for f in formats if f not in AUDIO_FORMATS]
+    files = [midi]
+    if "musicxml" in formats:
+        xml_path = out / f"{slug}.musicxml"
+        to_musicxml(g, xml_path)
+        score = read_musicxml(xml_path)
+        bad_measures = sum(d != 48 for durs in score["measure_durations"].values() for d in durs)
+        n_xml = sum(len(v) for v in score["notes"].values())
+        g.metrics["musicxml"] = {"parts": len(score["parts"]), "notes": n_xml,
+                                 "measures_with_wrong_duration": bad_measures,
+                                 "valid": bad_measures == 0 and len(score["parts"]) == len(g.tracks)}
+        files.append(xml_path)
     audio = None
     t1 = time.perf_counter()
-    if not a.no_wav:
-        audio = to_wav(g, out / f"{slug}.wav")
+    audio_fmts = [f for f in formats if f in AUDIO_FORMATS]
+    if audio_fmts:
+        audio = export_audio(g, out / slug, audio_fmts,
+                             stems_dir=(out / "stems") if a.stems else None)
+        files += [out / f"{slug}.{f}" for f in audio_fmts]
     t_render = time.perf_counter() - t1
     gmr_path = to_json(g, out / f"{slug}.gmr.json")
+    files.append(gmr_path)
     _, peak_mem = tracemalloc.get_traced_memory()
     tracemalloc.stop()
 
-    files = [midi, gmr_path] + ([out / f"{slug}.wav"] if audio else [])
     manifest = {
         "id": g.id, "title": g.title, "seed": g.seed, "composer_version": COMPOSER_VERSION,
         "gmr_version": g.gmr_version, "key": g.key_name, "bpm": g.bpm,
         "bars": sum(s.bars for s in g.sections), "form": [s.name for s in g.sections],
-        "progression": [c.symbol for c in g.chords],
+        "progression": spelled_progression(g),
         "tracks": {t.name: {"role": t.role, "program": t.program, "notes": len(t.notes)} for t in g.tracks},
         "request": g.constraints.get("request"),
         "audio": audio, "metrics": g.metrics,

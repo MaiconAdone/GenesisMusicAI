@@ -1,4 +1,4 @@
-"""Exportacao: GMR -> MIDI (mido), WAV (sintese aditiva/ruido em NumPy) e JSON."""
+﻿"""Exportacao: GMR -> MIDI (mido), WAV (sintese aditiva/ruido em NumPy) e JSON."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import mido
 import numpy as np
-from scipy.io import wavfile
+import soundfile as sf
 from scipy.signal import butter, sosfilt
 
 from core.gmr.schema import GMR, Note, Track
@@ -135,21 +135,69 @@ def render_track(t: Track, total_s: float, sr: int, bpm: float, a4: float, seed:
     return buf * t.gain
 
 
-def to_wav(g: GMR, path: str | Path, sr: int = 44100, peak_dbfs: float = -1.0) -> dict:
-    """Renderiza e mixa; normaliza pico para peak_dbfs. Retorna metricas do audio."""
+# formato -> (formato libsndfile, subtipo)
+AUDIO_FORMATS: dict[str, tuple[str, str]] = {
+    "wav": ("WAV", "PCM_16"), "flac": ("FLAC", "PCM_16"),
+    "mp3": ("MP3", "MPEG_LAYER_III"), "ogg": ("OGG", "VORBIS"),
+}
+
+
+def render_mix(g: GMR, sr: int = 44100, peak_dbfs: float = -1.0) -> tuple[np.ndarray, list[np.ndarray]]:
+    """Renderiza cada faixa e a mixagem; um unico ganho normaliza o pico da mix para peak_dbfs
+    (os stems recebem o mesmo ganho, entao somados reproduzem a mix)."""
     total_s = g.total_beats * 60.0 / g.bpm
-    mix = sum(render_track(t, total_s, sr, g.bpm, g.tuning.a4, g.seed + i) for i, t in enumerate(g.tracks))
-    mix = np.asarray(mix)
-    peak = float(np.max(np.abs(mix))) or 1.0
-    target = 10 ** (peak_dbfs / 20)
-    mix = mix / peak * target
-    stereo = np.stack([mix, mix], axis=1)
+    stems = [render_track(t, total_s, sr, g.bpm, g.tuning.a4, g.seed + i) for i, t in enumerate(g.tracks)]
+    mix = np.sum(stems, axis=0)
+    gain = 10 ** (peak_dbfs / 20) / (float(np.max(np.abs(mix))) or 1.0)
+    return mix * gain, [s * gain for s in stems]
+
+
+def write_audio(signal: np.ndarray, path: str | Path, sr: int, fmt: str) -> dict:
+    """Grava estereo (mono duplicado) no formato pedido via libsndfile e confere lendo o cabecalho."""
+    if fmt not in AUDIO_FORMATS:
+        raise ValueError(f"formato nao suportado: {fmt}")
+    major, subtype = AUDIO_FORMATS[fmt]
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    wavfile.write(path, sr, (stereo * 32767).astype(np.int16))
-    rms = float(np.sqrt(np.mean(mix ** 2)))
-    return {"duration_s": round(len(mix) / sr, 3), "sample_rate": sr, "peak_dbfs": round(peak_dbfs, 2),
-            "rms_dbfs": round(20 * np.log10(rms + 1e-12), 2)}
+    stereo = np.stack([signal, signal], axis=1)
+    if subtype == "PCM_16":  # quantizacao unica e explicita -> WAV e FLAC bit-identicos
+        data = np.clip(np.round(stereo * 32767), -32768, 32767).astype(np.int16)
+    else:
+        data = stereo.astype(np.float32)
+    sf.write(path, data, sr, format=major, subtype=subtype)
+    info = sf.info(path)
+    return {"format": fmt, "bytes": path.stat().st_size, "sample_rate": info.samplerate,
+            "channels": info.channels, "duration_s": round(info.duration, 3)}
+
+
+def audio_stats(signal: np.ndarray, sr: int) -> dict:
+    peak = float(np.max(np.abs(signal))) or 1e-12
+    rms = float(np.sqrt(np.mean(signal ** 2)))
+    return {"duration_s": round(len(signal) / sr, 3), "sample_rate": sr,
+            "peak_dbfs": round(20 * np.log10(peak), 2), "rms_dbfs": round(20 * np.log10(rms + 1e-12), 2)}
+
+
+def to_wav(g: GMR, path: str | Path, sr: int = 44100, peak_dbfs: float = -1.0) -> dict:
+    """Renderiza e mixa; normaliza pico para peak_dbfs. Retorna metricas do audio."""
+    mix, _ = render_mix(g, sr, peak_dbfs)
+    write_audio(mix, path, sr, "wav")
+    return audio_stats(mix, sr)
+
+
+def export_audio(g: GMR, base: str | Path, formats: list[str], sr: int = 44100,
+                 stems_dir: str | Path | None = None) -> dict:
+    """Renderiza uma vez e grava a mix em cada formato (base + extensao) e, opcionalmente, stems WAV."""
+    mix, stems = render_mix(g, sr)
+    base = Path(base)
+    files = {fmt: write_audio(mix, base.with_suffix("." + fmt), sr, fmt) for fmt in formats}
+    out = {"mix": audio_stats(mix, sr), "files": files}
+    if stems_dir is not None:
+        sd = Path(stems_dir)
+        out["stems"] = {}
+        for t, s in zip(g.tracks, stems):
+            name = "".join(ch if ch.isalnum() else "_" for ch in t.name)
+            out["stems"][t.name] = write_audio(s, sd / f"{name}.wav", sr, "wav")["bytes"]
+    return out
 
 
 def to_json(g: GMR, path: str | Path) -> Path:

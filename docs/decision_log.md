@@ -9,6 +9,10 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | Escritor MusicXML próprio em vez de music21 | sem dependências pesadas (matplotlib etc.), controle total, testável por roundtrip | music21 | cobertura menor de recursos de notação |
+| 2026-12-03 | FLAC/MP3/OGG via soundfile em vez de FFmpeg | wheel pequeno com libsndfile 1.2.2 (MP3 incluso), já previsto na stack §21; evita binário externo de ~100 MB | FFmpeg | sem controle fino de bitrate MP3 |
+| 2026-12-03 | Grafia enarmônica pelo acorde vigente | cifras e notas coerentes (F# em D7, Eb em Eb7) | só armadura | heurística para notas fora do acorde |
+| 2026-12-03 | Quantização PCM16 explícita antes de gravar | WAV e FLAC idênticos; reprodutibilidade | conversão interna da libsndfile | — |
 | 2026-12-03 | Contraponto por beam search com diversidade (1 estado por par final de notas) | determinístico, rápido; sem diversidade 26% das buscas morriam | DFS/backtracking, CSP | não garante ótimo global |
 | 2026-12-03 | Cantus exige saltos compensados e penúltima sem salto > 4ª | cantus "difíceis" tornavam o contraponto impossível | aceitar e falhar | menos variedade |
 | 2026-12-03 | Contramelodia em modo free: espaçamento como custo | melodia com âmbito de 2 oitavas tornava regra rígida insolúvel | limite rígido | vozes distantes em picos |

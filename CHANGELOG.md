@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-12-03
+- `engines/notation/musicxml.py` 0.1.0: exportação MusicXML 4.0 própria (sem music21):
+  quantização 1/12 de tempo, acordes, pausas, ligaduras em barras e decomposição em figuras
+  (pontuadas e tercinas), armadura por região tonal (mudança de armadura na modulação), marcas
+  de seção, metrônomo, clave por tessitura, percussão sem altura. Grafia enarmônica consciente do
+  acorde (terças sobrepostas a partir da fundamental; diminutos cromáticos como sensíveis; SubV7 e
+  graus rebaixados com bemóis). Leitor para validação (roundtrip).
+- Cifras do manifesto com grafia correta (`Eb7`, `Bbmaj7` em vez de `D#7`, `A#maj7`).
+- Áudio via `soundfile` (libsndfile 1.2.2): WAV, FLAC, MP3 e OGG a partir de uma única renderização;
+  stems WAV por faixa (somados reproduzem a mix). FFmpeg não é necessário.
+- CLI: `--formats wav,flac,mp3,ogg,musicxml` (padrão wav,flac,mp3,musicxml) e `--stems`.
+- Nova dependência: `soundfile>=0.12`.
+- 108 testes.
+
 ## 0.4.0 — 2026-12-03
 - `engines/counterpoint` 0.1.0: 1ª espécie (nota contra nota). Verificador de regras (consonância,
   5as/8as paralelas e diretas, cruzamento, uníssono interno, saltos proibidos, nota repetida,

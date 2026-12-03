@@ -22,7 +22,7 @@
 
 ## Pendências (requerem autorização)
 - PyTorch + CUDA (~2,5 GB de download) — necessário só na Fase 4.
-- FFmpeg (exportação MP3/FLAC).
+- ~~FFmpeg (exportação MP3/FLAC).~~ Dispensado na v0.5.0: soundfile/libsndfile grava FLAC e MP3.
 - Python 3.11, se for exigência estrita (3.12 é compatível com toda a stack atual).
 
 Reexecutar: `.\diagnose.ps1`.

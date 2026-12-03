@@ -18,6 +18,6 @@
 2. ~~Interpretação de pedido em linguagem natural → `CompositionParams`.~~ feito (v0.2.0, `core/reasoning/nl_parser.py`)
 3. ~~Modulação (tonal navigation) e reharmonização por P/L/R.~~ feito (v0.3.0)
 4. ~~Contraponto de 1ª espécie e contramelodia.~~ feito (v0.4.0). Pendentes: 2ª–5ª espécies.
-5. Exportação MusicXML (music21) e FFmpeg para MP3/FLAC.
+5. ~~Exportação MusicXML e MP3/FLAC.~~ feito (v0.5.0) com escritor MusicXML próprio e soundfile (sem music21/FFmpeg).
 6. Memória SQLite de composições e avaliações humanas.
 7. Instalar PyTorch CUDA e medir VRAM (Fase 4).

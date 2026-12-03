@@ -29,7 +29,8 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/transformation` | reharmonização neo-riemanniana P/L/R |
 | `engines/counterpoint` | 1ª espécie: verificador de regras, cantus firmus, beam search (`scripts/counterpoint_lab.py`) |
 | `engines/composer` | forma com curva de tensão, 4 faixas (melodia, cordas, baixo, bateria) |
-| `engines/synthesis` | exportação MIDI (mido), WAV (síntese própria NumPy) e JSON |
+| `engines/synthesis` | síntese própria NumPy; exportação MIDI (mido), WAV/FLAC/MP3/OGG (soundfile), stems e JSON |
+| `engines/notation` | MusicXML 4.0 próprio com grafia enarmônica pelo acorde e leitor de validação |
 | `engines/critic` | métricas objetivas (escala, notas de acorde, entropia, condução, restrições) |
 | `core/reasoning/nl_parser.py` | linguagem natural (PT/EN) → parâmetros de composição |
 | `core/gmr` | Genesis Musical Representation v0.1.0 (Pydantic) |
