@@ -70,18 +70,37 @@ def quantize_duration(d: float) -> float:
     return min(DURATIONS, key=lambda q: abs(math.log2(d / q)))
 
 
-def melody_sequences(song: Song) -> list[tuple[list[int], list[float]]]:
-    """Frases: (intervalos entre notas consecutivas, durações quantizadas de cada nota)."""
-    phrases, notes = [], []
+def phrases(song: Song) -> list[list]:
+    """Frases melódicas: pausa > PHRASE_REST tempos encerra a frase."""
+    out, notes = [], []
     for n in song.melody:
         if notes and n.start - (notes[-1].start + notes[-1].dur) > PHRASE_REST:
-            phrases.append(notes)
+            out.append(notes)
             notes = []
         notes.append(n)
     if notes:
-        phrases.append(notes)
+        out.append(notes)
+    return out
+
+
+IOI_VOCAB = list(range(1, 17))  # intervalo entre ataques em semicolcheias (16 = ≥ 1 compasso 4/4)
+
+
+def ioi_token(beats: float) -> int:
+    """Intervalo entre ataques (tempos) → semicolcheias arredondadas, saturado em 1..16."""
+    return max(1, min(16, round(beats * 4)))
+
+
+def rhythm_sequences(song: Song) -> list[list[int]]:
+    """Por frase (≥ 3 notas): tokens IOI entre ataques consecutivos."""
+    return [[ioi_token(b.start - a.start) for a, b in itertools.pairwise(ph)]
+            for ph in phrases(song) if len(ph) >= 3]
+
+
+def melody_sequences(song: Song) -> list[tuple[list[int], list[float]]]:
+    """Frases: (intervalos entre notas consecutivas, durações quantizadas de cada nota)."""
     out = []
-    for ph in phrases:
+    for ph in phrases(song):
         if len(ph) < 3:
             continue
         ivs = [max(-12, min(12, b.pitch - a.pitch)) for a, b in itertools.pairwise(ph)]

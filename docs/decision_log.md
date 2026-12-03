@@ -9,6 +9,10 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | Ritmo como IOI em semicolcheias (1..16) | ~99% dos IOIs exatos na grade; vocabulário pequeno e comparável ao Markov | duração+pausa, grade 48 | perde tercinas |
+| 2026-12-03 | Transformer causal com early stopping na validação | baseline neural padrão; detecta sobreajuste | LSTM/GRU | — |
+| 2026-12-03 | Comparar no mesmo conjunto de tokens com bootstrap pareado por frase | evita afirmar melhoria sem evidência | só perplexidade pontual | — |
+| 2026-12-03 | Checkpoints fora do Git, carregados com `weights_only=True` | tamanho e segurança (sem pickle arbitrário) | versionar pesos | treino precisa ser refeito em outra máquina |
 | 2026-12-03 | POP909 como primeiro corpus (autorizado) | MIT; acordes e tonalidade anotados; melodia separada | Lakh (sem anotação), Nottingham (GPL-3), JSB (sem licença declarada) | viés para pop chinês |
 | 2026-12-03 | Split por canção, seed 0, 80/10/10; α na validação | evita vazamento e ajuste no teste | split por segmento | — |
 | 2026-12-03 | Raiz cromática / `N` / mudança de tom quebram a sequência de graus | não criar transições que não existem | ignorar o acorde | perde ♭VII em maior |

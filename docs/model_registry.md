@@ -6,6 +6,7 @@ Nenhum modelo neural treinado ou baixado até a v0.1.0. Modelos simbólicos em u
 |---|---|---|---|---|
 | Markov funcional | cadeia de Markov 1ª ordem, pesos heurísticos | 0.1.0 | `engines/harmonic/progression.py` | não |
 | Markov harmônico POP909 | ordem 1 sobre graus, Lidstone (α na validação), por modo | 1 | `models/markov/pop909_harmony_v1.json` | sim — POP909 treino+validação (`scripts/train_markov.py`) |
+| Genesis Rhythm v1 (small/base) | Transformer causal, 0,43M / 4,8M parâmetros | 1 | `checkpoints/rhythm/` (fora do Git) | sim — POP909 treino; card: `docs/model_cards/genesis_rhythm_v1.md` |
 | Gerador de motivos | amostragem ponderada de passos + células rítmicas | 0.1.0 | `engines/melody/motif.py` | não |
 
 Bibliotecas neurais instaladas (sem pesos pré-treinados):

@@ -53,6 +53,11 @@ memória ainda (a aprendizagem a partir dela é etapa futura).
 `learned.degree_transitions` → `harmonic.functional_progression(transitions=...)` quando
 `harmony_model != "heuristic"`. O compositor só lê o JSON; nunca o corpus.
 
+## v0.9: camada neural
+`engines/neural/rhythm_model.py` (PyTorch, opcional) usa os mesmos tokens e split da camada
+probabilística; `scripts/train_rhythm.py` treina e compara com Markov. Checkpoints em
+`checkpoints/` (fora do Git). Nenhum motor de geração depende do modelo neural ainda.
+
 ## GMR (v0.2.0 adiciona `key_regions`)
 `core/gmr/schema.py`: GMR{id, seed, key, scale, tuning, bpm, time_signature, sections[], chords[],
 tracks[notes[]], constraints, provenance, metrics}. Tempo em beats; altura MIDI `float`

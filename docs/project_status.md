@@ -1,5 +1,18 @@
 # Status do projeto
 
+## 2026-12-03 — v0.9.0: Genesis Rhythm v1 (primeiro modelo neural)
+- `pytest`: **147 passed**; `ruff`: limpo.
+- Tarefa: próximo IOI da melodia (semicolcheias 1..16), POP909, mesmo split da v0.8.
+  ~99% dos IOIs caem exatamente na grade de semicolcheias (amostra de 300 canções).
+- Teste (28.216 tokens, posição ≥ 4), bits/token: uniforme 4,000; Markov 0–4: 2,204 / 2,023 /
+  1,906 / 1,838 / 1,823; **Transformer small (0,43M) 1,787**; base (4,8M) 1,792.
+- Ganho sobre Markov 4 (bootstrap pareado por frase): small 0,036 (IC 95% 0,014–0,056); base 0,031
+  (0,008–0,054). Pequeno (~2%), mas significativo. Duas execuções: small idêntico; base ±0,0001.
+- Custo: small 73 s / 247 MiB VRAM; base 97 s / 1.239 MiB (early stopping na época 9 por
+  sobreajuste). Model card: `docs/model_cards/genesis_rhythm_v1.md`.
+- Limitações: modelo não integrado ao compositor; sem métrica/harmonia como entrada; corpus pequeno
+  para 4,8M parâmetros; perplexidade ≠ qualidade musical.
+
 ## 2026-12-03 — v0.8.0: baseline Markov aprendido do POP909
 - `pytest`: **140 passed**; `ruff`: limpo.
 - Corpus: 909 canções, 124.805 segmentos de acorde (4.736 `N`), 307.357 notas de melodia, 0 falhas

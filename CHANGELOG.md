@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 — 2026-12-03
+- Primeiro modelo neural: `engines/neural/rhythm_model.py` (Genesis Rhythm v1, Transformer causal;
+  treino bf16, early stopping, avaliação por janela deslizante, amostragem com seed, checkpoint
+  seguro com `weights_only`).
+- Tokens de ritmo (IOI em semicolcheias) em `corpus_tokens.py`.
+- `scripts/train_rhythm.py`: Markov ordens 0–4 × Transformer small/base nos mesmos tokens de teste,
+  bootstrap pareado, relatório e registro na memória. Model card em `docs/model_cards/`.
+- Teste: Transformer small 1,787 bits/token vs Markov 4 1,823 (Δ 0,036, IC 95% 0,014–0,056).
+- 147 testes.
+
 ## 0.8.0 — 2026-12-03
 - Dataset POP909 (MIT, 21,9 MB, SHA-256 registrado) em `datasets/raw/pop909/` (fora do Git).
 - `core/data/pop909.py`: leitor de acordes (rótulos Harte → qualidades do projeto), tonalidades,
