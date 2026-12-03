@@ -9,6 +9,10 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | Contraponto por beam search com diversidade (1 estado por par final de notas) | determinístico, rápido; sem diversidade 26% das buscas morriam | DFS/backtracking, CSP | não garante ótimo global |
+| 2026-12-03 | Cantus exige saltos compensados e penúltima sem salto > 4ª | cantus "difíceis" tornavam o contraponto impossível | aceitar e falhar | menos variedade |
+| 2026-12-03 | Contramelodia em modo free: espaçamento como custo | melodia com âmbito de 2 oitavas tornava regra rígida insolúvel | limite rígido | vozes distantes em picos |
+| 2026-12-03 | Contramelodia proíbe 5as/8as paralelas também com o baixo | evita erro clássico entre vozes externas internas | só contra a melodia | menos soluções |
 | 2026-12-03 | Modulação na seção B, retorno pelo V7 da tônica | forma ternária A–B–A com contraste tonal; V da tônica funciona como pivô de retorno | modular no fim da peça | B sempre é a região modulante |
 | 2026-12-03 | Pivô preferido = ii/IV da nova tonalidade | pré-dominante prepara o V7 → cadência autêntica | qualquer acorde comum | — |
 | 2026-12-03 | Sem pivô → modulação direta pelo V7 da nova tonalidade | tonalidades distantes (C→F#) | rota por tonalidades intermediárias | soa abrupta |

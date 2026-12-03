@@ -18,6 +18,10 @@ Calculadas em `engines/critic/metrics.py` a partir da GMR. Descrevem propriedade
 | in_scale_ratio (v0.3) | calculada contra a escala da região tonal vigente (`key_regions`) |
 | modulation.established / constraints.modulation_ok | região na tonalidade-alvo contém V7 de modulação seguido da nova tônica |
 | plr_substitutions, pivot_chords | contagem de acordes P/L/R e pivôs |
+| counterpoint.violations / consonance_ratio | regras de 1ª espécie (modo free) reverificadas contra a melodia soando em cada ataque |
+| counterpoint.contrary_motion_ratio | fração de movimentos contrários melodia × contramelodia |
+| counterpoint.parallel_perfects_with_bass | 5as/8as paralelas (mesma direção) contramelodia × baixo |
+| constraints.counterpoint_ok | 0 violações e todos os segmentos resolvidos |
 | midi_roundtrip.valid | nº de notas relidas do .mid = nº de notas da GMR |
 
 Pendentes: similaridade com corpus, avaliação humana, diversidade vs. baseline, métricas acústicas.

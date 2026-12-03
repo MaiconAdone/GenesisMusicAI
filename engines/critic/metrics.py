@@ -1,4 +1,4 @@
-"""Critico multicriterio v0.1: metricas objetivas calculadas da GMR.
+﻿"""Critico multicriterio v0.1: metricas objetivas calculadas da GMR.
 
 Metricas descrevem propriedades; nao sao juizo estetico. Dissonancia/cromatismo nao penalizam.
 """
@@ -10,6 +10,7 @@ import math
 from collections import Counter
 
 from core.gmr.schema import GMR
+from engines.counterpoint import species as cpt
 from scientific_core.geometry.tonal_geometry import voice_leading_distance
 from scientific_core.music_theory.scales import Scale
 
@@ -78,6 +79,9 @@ def evaluate(g: GMR) -> dict:
         "key_ok": g.constraints.get("key") == g.key_name,
         "final_chord_is_tonic": bool(g.chords) and g.chords[-1].root == g.key_tonic,
     }
+    counterpoint = _counterpoint_metrics(g, mel)
+    if counterpoint is not None:
+        constraints["counterpoint_ok"] = counterpoint["violations"] == 0 and counterpoint["all_segments_solved"]
     modulation = None
     if "modulation" in g.constraints:
         modulation = _modulation_evidence(g)
@@ -107,11 +111,60 @@ def evaluate(g: GMR) -> dict:
             "pivot_chords": tags.get("pivot", 0),
         },
         "tonal_regions": [r.key_name for r in g.key_regions],
+        "counterpoint": counterpoint,
         "modulation": modulation,
         "form": {"sections": per_section, "tension_velocity_correlation": corr},
         "constraints": constraints,
         "constraint_satisfaction": round(sum(constraints.values()) / len(constraints), 4),
     }
+
+
+def _counterpoint_metrics(g: GMR, mel) -> dict | None:
+    """Reverifica a contramelodia contra a melodia que soa em cada ataque (regras de 1a especie, modo
+    free) e mede movimento contrario e paralelas perfeitas com o baixo (informativo)."""
+    track = next((t for t in g.tracks if t.role == "counterpoint"), None)
+    if track is None:
+        return None
+
+    def sounding(notes, t):
+        return next((int(n.pitch) for n in notes if n.start <= t + 1e-9 < n.start + n.duration + 0.06), None)
+
+    bass = next((t.notes for t in g.tracks if t.role == "bass"), [])
+    scale = Scale(g.key_tonic, g.scale)
+    cps = sorted(track.notes, key=lambda n: n.start)
+    segs: list[list] = []
+    for n in cps:
+        starts = {s.start_bar * g.beats_per_bar for s in g.sections}
+        if segs and abs(n.start - segs[-1][-1].start - 2.0) < 1e-6 and n.start not in starts:
+            segs[-1].append(n)
+        else:
+            segs.append([n])
+    violations, consonant, total, contrary, moves, bass_par = 0, 0, 0, 0, 0, 0
+    for seg in segs:
+        cp = [int(n.pitch) for n in seg]
+        cf = [sounding(mel, n.start) for n in seg]
+        if any(x is None for x in cf):
+            violations += 1
+            continue
+        violations += len(cpt.check_pair(cf, cp, scale, above=False, mode="free"))
+        for i in range(len(cp)):
+            total += 1
+            consonant += cpt.harmonic_interval(cf[i], cp[i]) in cpt.CONSONANT
+            if i:
+                mv = cpt.motion(cf[i - 1], cf[i], cp[i - 1], cp[i])
+                moves += 1
+                contrary += mv == "contrary"
+                b0, b1 = sounding(bass, seg[i - 1].start), sounding(bass, seg[i].start)
+                if b0 is not None and b1 is not None:
+                    iv0, iv1 = (cp[i - 1] - b0) % 12, (cp[i] - b1) % 12
+                    if iv0 == iv1 and iv1 in cpt.PERFECT and (cp[i] - cp[i - 1]) * (b1 - b0) > 0:
+                        bass_par += 1
+    rep = g.constraints.get("counterpoint", {})
+    return {"notes": len(cps), "segments": len(segs), "violations": violations,
+            "consonance_ratio": round(consonant / max(1, total), 4),
+            "contrary_motion_ratio": round(contrary / max(1, moves), 4),
+            "parallel_perfects_with_bass": bass_par,
+            "all_segments_solved": rep.get("segments", 0) == rep.get("solved", 0)}
 
 
 def _modulation_evidence(g: GMR) -> dict:

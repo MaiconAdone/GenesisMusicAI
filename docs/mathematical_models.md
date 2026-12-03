@@ -24,6 +24,9 @@
 | Distância tonal | |S₁∩S₂| notas comuns; distância no ciclo de quintas entre relativas maiores | `modulation.key_distance` | Dm/F: 7 e 0; C/F#: 2 e 6 |
 | Acorde-pivô | interseção dos campos harmônicos (tríades), ordenada pela função na nova tonalidade | `pivot_chords` | Dm→F: Gm (iv=ii) |
 | Reharmonização | substituição por P/L/R (1 voz move ≤ 2 st) | `reharm.plr_reharmonize` | parcimônia verificada |
+| Movimento | contrário/oblíquo/direto/paralelo pelo sinal de Δ de cada voz | `species.motion` | |
+| Contraponto 1ª espécie | consonâncias {0,3,4,7,8,9} mod 12; proibidas paralelas/diretas perfeitas; cláusula 7→8 | `species.check_pair` | exemplos e 640 casos |
+| Beam search | custo = salto + tipo de movimento + perfeitas internas + repetição + salto não compensado + nota fora do acorde + espaçamento; feixe B com 1 estado por (n₋₁, n) | `species.beam_counterpoint` | determinismo por seed |
 | Entropia | H=−Σ p log2 p | `critic.entropy` | |
 
 **Atenção:** os pesos de Markov são heurísticos (não aprendidos). Validade matemática ≠ qualidade estética.

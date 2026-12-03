@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from engines.composer.composer import CompositionParams, InstrumentSpec, SectionSpec
 
-PARSER_VERSION = "0.2.0"
+PARSER_VERSION = "0.3.0"
 
 _NOTE_PT = {"do": "C", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
 _ACC = {"sustenido": "#", "#": "#", "sharp": "#", "-sharp": "#",
@@ -208,8 +208,11 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
         rec["plr_reharmonization"] = True
     if re.search(r"sem reharmoniz", t):
         p.plr_reharm_prob = 0.0
-    for feat, label in ((r"contraponto|counterpoint", "contraponto"),
-                        (r"\bletra|lyrics|\bvoz\b|cantad", "voz/letra"),
+    if re.search(r"contrapont|contramelodi|counterpoint|countermelody|contracanto", t) and \
+            not re.search(r"sem (contrapont|contramelodi)", t):
+        p.counterpoint = True
+        rec["counterpoint"] = True
+    for feat, label in ((r"\bletra|lyrics|\bvoz\b|cantad", "voz/letra"),
                         (r"harmonia negativa|negative harmony", "harmonia negativa"),
                         (r"\bmp3\b|\bflac\b", "exportacao MP3/FLAC"),
                         (r"partitura|musicxml|score", "partitura/MusicXML")):
@@ -232,14 +235,16 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
             if role:
                 roles[role] = InstrumentSpec(disp, prog)
             else:
-                pending.append(disp)
+                pending.append(InstrumentSpec(disp, prog))
         for role, inst in CompositionParams().instruments.items():
             roles.setdefault(role, inst)
+        if p.counterpoint and pending:  # instrumento extra assume a contramelodia
+            roles["counterpoint"] = pending.pop(0)
         p.instruments = roles
         rec["instruments"] = {r: i.name for r, i in roles.items()}
         if pending:
-            unsupported.append(f"instrumentos extras sem papel livre: {', '.join(pending)} "
-                               "(arranjo atual tem 3 papeis melodicos)")
+            unsupported.append(f"instrumentos extras sem papel livre: {', '.join(i.name for i in pending)} "
+                               "(arranjo atual: melodia, harmonia, baixo e contramelodia)")
         mentions_drums = any(w in t for w in _DRUM_WORDS)
         p.drums = mentions_drums and not _NO_DRUMS.search(t)
     elif _NO_DRUMS.search(t):

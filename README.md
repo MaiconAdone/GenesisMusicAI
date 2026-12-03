@@ -27,6 +27,7 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/melody` | motivos, sequência, inversão, retrógrado, aumentação, variação rítmica, realização |
 | `engines/tonal_navigation` | distância tonal, acordes-pivô, plano de modulação (pivô/direta) |
 | `engines/transformation` | reharmonização neo-riemanniana P/L/R |
+| `engines/counterpoint` | 1ª espécie: verificador de regras, cantus firmus, beam search (`scripts/counterpoint_lab.py`) |
 | `engines/composer` | forma com curva de tensão, 4 faixas (melodia, cordas, baixo, bateria) |
 | `engines/synthesis` | exportação MIDI (mido), WAV (síntese própria NumPy) e JSON |
 | `engines/critic` | métricas objetivas (escala, notas de acorde, entropia, condução, restrições) |

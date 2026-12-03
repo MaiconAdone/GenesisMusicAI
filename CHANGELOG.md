@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — 2026-12-03
+- `engines/counterpoint` 0.1.0: 1ª espécie (nota contra nota). Verificador de regras (consonância,
+  5as/8as paralelas e diretas, cruzamento, uníssono interno, saltos proibidos, nota repetida,
+  espaçamento, ≤3 imperfeitas paralelas, início perfeito, final em oitava, cláusula vera), gerador
+  de cantus firmus (moldura tônica, final 2→1, saltos compensados, clímax único) e beam search
+  determinística com diversidade de estados; modo `strict` (Fux) e `free` (contramelodia).
+- Composer 0.4.0: contramelodia opcional (`counterpoint=True`) em mínimas abaixo da melodia,
+  resolvida por seção com preferência por notas do acorde e proibição de paralelas com o baixo;
+  RNG próprio (não altera as demais faixas).
+- Crítico: reverificação da contramelodia (violações, consonância, movimento contrário, paralelas
+  com o baixo) e restrição `counterpoint_ok`.
+- Parser 0.3.0: "contraponto/contramelodia/contracanto"; instrumento extra assume a contramelodia.
+- `scripts/counterpoint_lab.py`: cantus + contrapontos acima/abaixo → MIDI + relatório.
+- 89 testes.
+
 ## 0.3.0 — 2026-12-03
 - `engines/tonal_navigation` 0.1.0: distância entre tonalidades (notas comuns, ciclo de quintas),
   acordes-pivô com dupla função (preferência ii/IV na nova tonalidade), plano de modulação por pivô

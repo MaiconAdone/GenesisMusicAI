@@ -13,6 +13,7 @@ import random
 from dataclasses import asdict, dataclass, field
 
 from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
+from engines.counterpoint import species as cpt
 from engines.harmonic import progression as harm
 from engines.melody import motif as mel
 from engines.rhythm.rhythm import euclidean, polyrhythm
@@ -23,7 +24,7 @@ from scientific_core.mathematics.pitch import NOTE_NAMES, midi_to_freq, name_to_
 from scientific_core.music_theory.chords import Chord
 from scientific_core.music_theory.scales import Scale
 
-COMPOSER_VERSION = "0.3.0"
+COMPOSER_VERSION = "0.4.0"
 
 
 @dataclass
@@ -64,6 +65,8 @@ class CompositionParams:
     drums: bool = True
     modulation: tuple[str, str] | None = None  # (tonica, escala) alvo, aplicada na secao B
     plr_reharm_prob: float = 0.3  # reharmonizacao P/L/R na reexposicao (A2)
+    counterpoint: bool = False  # contramelodia de 1a especie (minimas) abaixo da melodia
+    counterpoint_range: tuple[int, int] = (48, 67)
 
 
 def timbre_for(program: int, role: str) -> str:
@@ -210,6 +213,12 @@ def compose(p: CompositionParams) -> GMR:
         inst = p.instruments[role]
         tracks.append(Track(name=inst.name, role=role, program=inst.program, channel=ch_idx,
                             timbre=timbre_for(inst.program, role), gain=gain, notes=notes))
+    if p.counterpoint:
+        cp_notes, cp_report = _countermelody(p, melody_notes, bass_notes, chord_events, regions, sections)
+        inst = p.instruments.get("counterpoint", InstrumentSpec("Viola", 41))
+        tracks.append(Track(name=inst.name, role="counterpoint", program=inst.program, channel=3,
+                            timbre=timbre_for(inst.program, "counterpoint"), gain=0.6, notes=cp_notes))
+        constraints["counterpoint"] = cp_report
     if p.drums:
         tracks.append(Track(name="Drums", role="drums", program=0, channel=9, is_drum=True,
                             timbre="drums", gain=0.7, notes=drum_notes))
@@ -223,6 +232,75 @@ def compose(p: CompositionParams) -> GMR:
                                               "tonal_navigation": nav.ENGINE_VERSION,
                                               "transformation": reharm.ENGINE_VERSION},
                                      parameters=params))
+
+
+def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], chords: list[ChordEvent],
+                   regions: list[KeyRegion], sections: list[Section]) -> tuple[list[Note], dict]:
+    """Contramelodia em 1a especie (uma minima a cada 2 tempos) abaixo da melodia.
+
+    O 'cantus' e a nota da melodia que soa em cada ponto; segmentos contiguos dentro de cada secao
+    sao resolvidos por beam search (modo free) com preferencia por notas do acorde vigente.
+    RNG proprio (seed + 7919) para nao alterar as demais camadas quando ativado.
+    """
+    rng = random.Random(p.seed + 7919)
+    low, high = p.counterpoint_range
+    step = 2.0
+    out: list[Note] = []
+    report = {"segments": 0, "solved": 0, "points": 0, "engine": cpt.ENGINE_VERSION}
+
+    def sounding(t: float, notes: list[Note] = melody) -> int | None:
+        for n in notes:
+            if n.start <= t + 1e-9 < n.start + n.duration + 0.06:  # 0.06: folga do legato (0.95)
+                return int(n.pitch)
+        return None
+
+    def chord_pcs(t: float) -> tuple[int, ...]:
+        return next((tuple(c.pitch_classes) for c in chords if c.start <= t < c.start + c.duration), ())
+
+    def scale_at(t: float) -> Scale:
+        r = next(r for r in regions if r.start_bar * 4 <= t < (r.start_bar + r.bars) * 4)
+        return Scale(r.tonic, r.scale)
+
+    for s in sections:
+        t, end = s.start_bar * 4.0, (s.start_bar + s.bars) * 4.0
+        seg: list[tuple[float, int]] = []
+        while t < end + 1e-9:
+            m = sounding(t) if t < end else None
+            if m is not None:
+                seg.append((t, m))
+            elif seg:
+                bass_line = [sounding(tt, bass) for tt, _ in seg]
+                out += _solve_segment(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high, s.tension,
+                                      report, bass_line)
+                seg = []
+            t += step
+    return out, report
+
+
+def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_line) -> list[Note]:
+    if len(seg) < 2:
+        return []
+    report["segments"] += 1
+    cf = [m for _, m in seg]
+    pcs = [chord_pcs(t) for t, _ in seg]
+    # alcance: abaixo da nota mais grave da melodia e a no maximo 2 oitavas da mais aguda
+    hi_lim = min(high, min(cf) - 3)
+    lo_lim = max(low, max(cf) - 24)
+    if hi_lim - lo_lim < 7:
+        lo_lim = hi_lim - 7
+    cp = None
+    for beam, widen in ((24, 0), (96, 0), (400, 7)):  # tentativas progressivamente mais amplas
+        cp = cpt.beam_counterpoint(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
+                                   high=hi_lim, chord_pcs=pcs, beam=beam,
+                                   avoid_parallels_with=[bass_line])
+        if cp is not None:
+            break
+    if cp is None:
+        return []
+    report["solved"] += 1
+    report["points"] += len(cp)
+    vel = int(50 + 40 * tension)
+    return [_note(m, t, 2.0 * 0.95, vel) for (t, _), m in zip(seg, cp)]
 
 
 def _add_region(regions: list[KeyRegion], start: int, bars: int, s: Scale, kind: str | None) -> None:

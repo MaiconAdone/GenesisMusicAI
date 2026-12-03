@@ -37,6 +37,11 @@ Seção B: `tonal_navigation.plan_modulation` → [pivô,] V7(nova) → nova tô
 nova tonalidade → V7 da tônica principal (retorno). A2: `transformation.plr_reharmonize` antes dos
 V7 secundários/SubV7. Regiões tonais registradas em `GMR.key_regions` e usadas pelo crítico.
 
+## v0.4: contramelodia
+Após melodia/harmonia/baixo, `_countermelody` amostra a melodia a cada 2 tempos, divide em segmentos
+por seção e resolve cada um com `counterpoint.beam_counterpoint` (modo free, abaixo da melodia,
+custo menor para notas do acorde, paralelas com o baixo proibidas). Faixa `role="counterpoint"`.
+
 ## GMR (v0.2.0 adiciona `key_regions`)
 `core/gmr/schema.py`: GMR{id, seed, key, scale, tuning, bpm, time_signature, sections[], chords[],
 tracks[notes[]], constraints, provenance, metrics}. Tempo em beats; altura MIDI `float`

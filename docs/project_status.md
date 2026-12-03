@@ -1,5 +1,19 @@
 # Status do projeto
 
+## 2026-12-03 — v0.4.0: contraponto de 1ª espécie e contramelodia
+- `pytest`: **89 passed**; `ruff`: limpo.
+- Contraponto estrito: 640/640 casos válidos (8 escalas × 40 seeds × acima/abaixo, cantus de 8–14
+  notas) — 0 violações no verificador completo; ~9 ms por contraponto.
+- Contramelodia no compositor: 200/200 composições (5 tonalidades/modos × 40 seeds, com e sem
+  modulação) com 0 violações, consonância 100%, 0 paralelas perfeitas com o baixo; movimento
+  contrário médio 0,46; +~0,03 s por composição.
+- Exemplo §23 + "contraponto" e clarinete (`outputs/compositions/prompt_D_minor_seed42/`): 4 faixas
+  (Piano, Strings, Cello, Clarinet), 168 notas de contramelodia em 5 segmentos, todas as restrições
+  1,0 (incl. `counterpoint_ok`, `modulation_ok`), MIDI 1903/1903, nenhum item não atendido.
+- Lab: `outputs/counterpoint/D_minor_seed3/` (cantus + contrapontos acima/abaixo, 0 violações).
+- Limitações: só 1ª espécie; contramelodia não verifica cruzamento com as cordas (harmonia);
+  espaçamento > 10ª com a melodia é custo, não proibição, no modo free.
+
 ## 2026-12-03 — v0.3.0: modulação e reharmonização P/L/R
 - `pytest`: **72 passed**; `ruff`: limpo. Modulação validada em 6 pares de tonalidades × 8 seeds
   (relativas, vizinhas, homônimas relativas, distante sem pivô C→F#): 100% das restrições.
