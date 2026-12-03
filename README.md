@@ -1,6 +1,6 @@
 # Genesis Music AI
 
-IA musical neuro-simbólica local. Estado atual: **v0.7.0** — núcleo científico (Fase 1),
+IA musical neuro-simbólica local. Estado atual: **v0.8.0** — núcleo científico (Fase 1),
 compositor algorítmico determinístico (modulação, P/L/R, contramelodia), MusicXML/FLAC/MP3 e
 memória SQLite com avaliação humana. PyTorch CUDA instalado (opcional, `setup.ps1 -Gpu`);
 nenhum modelo neural ainda.
@@ -42,6 +42,8 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/critic` | métricas objetivas (escala, notas de acorde, entropia, condução, restrições) |
 | `core/reasoning/nl_parser.py` | linguagem natural (PT/EN) → parâmetros de composição |
 | `core/memory` | memória SQLite: composições, avaliações humanas, experimentos, preferências agregadas |
+| `core/data` | leitor do POP909 (MIT): acordes, tonalidades, melodia; split por canção |
+| `engines/probabilistic` | Markov aprendido (Lidstone), tokenização, `scripts/train_markov.py`; `--harmony-model pop909` |
 | `core/hardware` | seleção de dispositivo, VRAM e benchmark medido (`scripts/gpu_check.py`) |
 | `core/gmr` | Genesis Musical Representation v0.2.0 (Pydantic) |
 

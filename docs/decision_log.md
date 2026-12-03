@@ -9,6 +9,12 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | POP909 como primeiro corpus (autorizado) | MIT; acordes e tonalidade anotados; melodia separada | Lakh (sem anotação), Nottingham (GPL-3), JSB (sem licença declarada) | viés para pop chinês |
+| 2026-12-03 | Split por canção, seed 0, 80/10/10; α na validação | evita vazamento e ajuste no teste | split por segmento | — |
+| 2026-12-03 | Raiz cromática / `N` / mudança de tom quebram a sequência de graus | não criar transições que não existem | ignorar o acorde | perde ♭VII em maior |
+| 2026-12-03 | Heurístico comparado com mistura ε·uniforme (ε na validação) | heurístico tem zeros; comparação justa | ε fixo | — |
+| 2026-12-03 | Modelo salvo em JSON versionado em `models/markov/` | estatística agregada pequena, legível, sem pickle | pickle, recomputar sempre | regenerar ao mudar tokenização |
+| 2026-12-03 | `harmony_model` opcional, padrão heurístico; COMPOSER_VERSION mantida | saída padrão e ids antigos preservados | trocar o padrão | impressão digital muda (novo parâmetro) |
 | 2026-12-03 | PyTorch 2.11 cu128 (autorizado pelo usuário) | driver 621 suporta CUDA 12.8; índice oficial estável | cu126, CPU-only | ~4 GB no venv |
 | 2026-12-03 | PyTorch como dependência opcional `neural` | núcleo simbólico funciona sem GPU; testes de CUDA são pulados | dependência obrigatória | — |
 | 2026-12-03 | Precisão padrão de treino futuro: bf16 | 27 TFLOPS medidos vs 7 em fp32 na RTX 3060; mesma faixa dinâmica do fp32 | fp16 + GradScaler | — |

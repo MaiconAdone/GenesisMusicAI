@@ -47,6 +47,12 @@ custo menor para notas do acorde, paralelas com o baixo proibidas). Faixa `role=
 GMR avaliada; `scripts/memory.py` recebe avaliações humanas e agrega preferências. Nenhum motor lê a
 memória ainda (a aprendizagem a partir dela é etapa futura).
 
+## v0.8: camada probabilística aprendida
+`core/data/pop909.py` (leitura) → `engines/probabilistic/corpus_tokens.py` (tokens) →
+`markov.py` (treino/avaliação, `scripts/train_markov.py`) → JSON em `models/markov/` →
+`learned.degree_transitions` → `harmonic.functional_progression(transitions=...)` quando
+`harmony_model != "heuristic"`. O compositor só lê o JSON; nunca o corpus.
+
 ## GMR (v0.2.0 adiciona `key_regions`)
 `core/gmr/schema.py`: GMR{id, seed, key, scale, tuning, bpm, time_signature, sections[], chords[],
 tracks[notes[]], constraints, provenance, metrics}. Tempo em beats; altura MIDI `float`

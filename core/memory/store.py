@@ -87,6 +87,7 @@ def features_of(g: GMR) -> dict:
         "polyrhythm": bool(p.get("polyrhythm")), "drums": bool(p.get("drums", True)),
         "plr_reharmonization": (p.get("plr_reharm_prob") or 0) > 0,
         "melody_instrument": (p.get("instruments") or {}).get("melody", {}).get("name"),
+        "harmony_model": p.get("harmony_model", "heuristic"),
     }
 
 

@@ -1,4 +1,4 @@
-﻿"""Compositor cientifico-algoritmico (v0.3: modulacao por pivo e reharmonizacao P/L/R).
+"""Compositor cientifico-algoritmico (v0.3: modulacao por pivo e reharmonizacao P/L/R).
 
 Pipeline: parametros -> forma/tensao -> progressoes (Markov funcional + V7 secundarios + SubV7
 contextual) -> motivo e variacoes -> melodia -> acompanhamento com conducao parcimoniosa ->
@@ -16,6 +16,7 @@ from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Sectio
 from engines.counterpoint import species as cpt
 from engines.harmonic import progression as harm
 from engines.melody import motif as mel
+from engines.probabilistic import learned
 from engines.rhythm.rhythm import euclidean, polyrhythm
 from engines.tonal_navigation import modulation as nav
 from engines.transformation import reharm
@@ -24,7 +25,7 @@ from scientific_core.mathematics.pitch import NOTE_NAMES, midi_to_freq, name_to_
 from scientific_core.music_theory.chords import Chord
 from scientific_core.music_theory.scales import Scale
 
-COMPOSER_VERSION = "0.4.0"
+COMPOSER_VERSION = "0.4.0"  # saída padrão (heuristic) inalterada na v0.8.0 do projeto
 
 
 @dataclass
@@ -67,6 +68,7 @@ class CompositionParams:
     plr_reharm_prob: float = 0.3  # reharmonizacao P/L/R na reexposicao (A2)
     counterpoint: bool = False  # contramelodia de 1a especie (minimas) abaixo da melodia
     counterpoint_range: tuple[int, int] = (48, 67)
+    harmony_model: str = "heuristic"  # "heuristic" (FUNCTIONAL_MARKOV) | "pop909" (aprendido)
 
 
 def timbre_for(program: int, role: str) -> str:
@@ -109,6 +111,8 @@ def compose(p: CompositionParams) -> GMR:
         if new_scale == scale:
             new_scale = None
     regions: list[KeyRegion] = []
+    table = learned.degree_transitions(p.harmony_model, scale)
+    new_table = learned.degree_transitions(p.harmony_model, new_scale) if new_scale else None
 
     for spec in p.form:
         sections.append(Section(name=spec.name, start_bar=bar, bars=spec.bars, tension=spec.tension))
@@ -118,14 +122,15 @@ def compose(p: CompositionParams) -> GMR:
             sec_scale = new_scale
             plan, mod_kind = nav.plan_modulation(scale, new_scale)
             body = harm.functional_progression(new_scale, spec.bars - len(plan), rng,
-                                               sevenths=spec.tension > 0.3, start=0, cadence=False)
+                                               sevenths=spec.tension > 0.3, start=0, cadence=False,
+                                               transitions=new_table)
             t = body[0]
             body[0] = Chord(t.root, t.quality, t.function, tags=("new_tonic",))  # protegida
             chords = plan + body
         else:
             chords = harm.functional_progression(scale, spec.bars, rng, sevenths=spec.tension > 0.3,
                                                  start=0 if spec.name != "B" else 5,
-                                                 cadence=spec.name != "B")
+                                                 cadence=spec.name != "B", transitions=table)
         if spec.name == "B":  # semicadencia no V; definida ANTES das substituicoes (contexto correto)
             chords[-1] = Chord((tonic + 7) % 12, "7", "V")
         if spec.name == "A2" and p.plr_reharm_prob > 0:  # reexposicao reharmonizada
@@ -201,7 +206,8 @@ def compose(p: CompositionParams) -> GMR:
         bar += spec.bars
 
     key_name = f"{NOTE_NAMES[tonic]} {p.scale}"
-    pid = hashlib.sha1(f"{p.title}|{p.seed}|{COMPOSER_VERSION}".encode()).hexdigest()[:12]
+    model_tag = "" if p.harmony_model == "heuristic" else f"|{p.harmony_model}"  # ids antigos estáveis
+    pid = hashlib.sha1(f"{p.title}|{p.seed}|{COMPOSER_VERSION}{model_tag}".encode()).hexdigest()[:12]
     params = asdict(p)
     constraints: dict = {"key": key_name, "bpm": p.bpm, "bars": bar}
     if new_scale is not None:

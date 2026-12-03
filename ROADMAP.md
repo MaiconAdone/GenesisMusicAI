@@ -5,7 +5,7 @@
 | 0 — Diagnóstico e infraestrutura | **Parcial**: diagnóstico, venv, caches, Git, scripts. PyTorch CUDA instalado (v0.7.0); FFmpeg dispensado (soundfile) |
 | 1 — Scientific Core | **Concluída v0.1** (PCs, intervalos, frequências, escalas, acordes, geometria, simetrias, quintas, trítono, Fourier, Lissajous, euclidianos; testada). Wavelets pendentes |
 | 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Faltam contraponto real, reharmonização P/L/R, arranjo, MusicXML |
-| 3 — Probabilística | Markov heurístico existe; falta aprender de corpus e baseline |
+| 3 — Probabilística | **Baseline v0.8**: Markov aprendido do POP909 (harmonia integrada; melodia avaliada) |
 | 4 — Modelos neurais | **Infraestrutura pronta**: PyTorch CUDA, VRAM medida; nenhum modelo |
 | 5 — Genesis Brain | Não iniciada |
 | 6 — Evolutiva | Não iniciada |
@@ -23,6 +23,6 @@
    usar as avaliações para ajustar parâmetros (exige volume mínimo de avaliações reais).
 7. ~~Instalar PyTorch CUDA e medir VRAM (Fase 4).~~ feito (v0.7.0): RTX 3060 Laptop 6 GB, ~4,9 GB
    alocáveis.
-8. Baseline probabilístico (Fase 3): Markov de melodia/harmonia aprendido de corpus com licença
-   verificada — requer escolher e autorizar dataset.
+8. ~~Baseline probabilístico (Fase 3): Markov aprendido de corpus.~~ feito (v0.8.0, POP909).
+   Pendente: usar o Markov melódico aprendido no gerador de motivos; corpus além do pop.
 9. Primeiro modelo neural pequeno (Genesis Rhythm ~5M) comparado ao baseline.

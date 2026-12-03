@@ -1,5 +1,30 @@
 # Status do projeto
 
+## 2026-12-03 — v0.8.0: baseline Markov aprendido do POP909
+- `pytest`: **140 passed**; `ruff`: limpo.
+- Corpus: 909 canções, 124.805 segmentos de acorde (4.736 `N`), 307.357 notas de melodia, 0 falhas
+  de leitura (365 MIDIs com mudança de andamento, tratadas por mapa de tempos). Leitura ~20 s.
+- Split por canção 727/91/91 (seed 0). Perplexidade **no teste** (menor é melhor; mesmos tokens,
+  a partir da 3ª posição; α e ε escolhidos na validação):
+
+| Tarefa | Uniforme | Ordem 0 | Ordem 1 | Ordem 2 | Heurístico atual |
+|---|---|---|---|---|---|
+| Graus, maior (4.528 tokens) | 7,00 | 6,03 | 4,00 | **3,53** | 4,67 (ε=0,3) |
+| Graus, menor (4.143) | 7,00 | 6,04 | 4,27 | **4,09** | 6,29 (ε=0,6) |
+| Acorde raiz+qualidade, maior (5.397) | 144,0 | 15,9 | **11,2** | 12,8 | — |
+| Acorde raiz+qualidade, menor (4.814) | 144,0 | 15,1 | **11,4** | 14,3 | — |
+| Intervalo melódico (29.073) | 25,0 | 10,2 | 7,87 | **7,17** | — |
+| Duração melódica (29.507) | 8,0 | 4,12 | 3,83 | **3,69** | — |
+
+- Leitura: no POP909 o heurístico funcional quase não informa em menor (6,29 ≈ uniforme 7): o pop
+  em menor usa muito ♭VII/♭VI (i–VI–VII), ausentes dos pesos T→S→D. Ordem 2 piora com vocabulário
+  rico (esparsidade, 144 tokens). Integrado ao compositor: ordem 1 de graus (`pop909`), opcional.
+- Verificado: 30 seeds × (Dó maior, Lá menor) × 2 modelos → todas as restrições satisfeitas.
+  Exemplo: `outputs/compositions/A_minor_seed42_pop909/` (G7 = ♭VII aparece em Lá menor).
+- Limitações: perplexidade mede previsão de pop chinês, não qualidade estética; alvo do modelo é o
+  POP909 (estilo pop), não música erudita; tempos de tonalidade vêm do relógio do áudio; o Markov
+  melódico ainda não gera melodias; a impressão digital da GMR muda por causa do novo parâmetro.
+
 ## 2026-12-03 — v0.7.0: PyTorch CUDA e VRAM medida
 - `pytest`: **122 passed** (0 pulados: CUDA disponível); `ruff`: limpo.
 - PyTorch 2.11.0+cu128, cuDNN 9.19, ~4,1 GB em `.venv`. Driver NVIDIA 621.24.

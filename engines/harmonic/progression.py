@@ -34,14 +34,19 @@ def _weighted(rng: random.Random, options: dict[int, float]) -> int:
 
 
 def functional_progression(scale: Scale, length: int, rng: random.Random, sevenths: bool = True,
-                           start: int = 0, cadence: bool = True) -> list[Chord]:
-    """Gera `length` acordes; termina em cadencia autentica (V-I) quando cadence=True."""
+                           start: int = 0, cadence: bool = True,
+                           transitions: dict[int, dict[int, float]] | None = None) -> list[Chord]:
+    """Gera `length` acordes; termina em cadencia autentica (V-I) quando cadence=True.
+
+    `transitions` substitui FUNCTIONAL_MARKOV (ex.: tabela aprendida do POP909).
+    """
     if length < 1:
         raise ValueError("length >= 1")
+    table = FUNCTIONAL_MARKOV if transitions is None else transitions
     harm_scale = scale
     degrees = [start]
     while len(degrees) < length:
-        degrees.append(_weighted(rng, FUNCTIONAL_MARKOV[degrees[-1]]))
+        degrees.append(_weighted(rng, table[degrees[-1]]))
     if cadence and length >= 2:
         degrees[-2], degrees[-1] = 4, 0
     chords = []

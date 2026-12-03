@@ -29,4 +29,4 @@
 | Beam search | custo = salto + tipo de movimento + perfeitas internas + repetição + salto não compensado + nota fora do acorde + espaçamento; feixe B com 1 estado por (n₋₁, n) | `species.beam_counterpoint` | determinismo por seed |
 | Entropia | H=−Σ p log2 p | `critic.entropy` | |
 
-**Atenção:** os pesos de Markov são heurísticos (não aprendidos). Validade matemática ≠ qualidade estética.
+**Atenção:** `FUNCTIONAL_MARKOV` é heurístico; desde a v0.8.0 há alternativa aprendida (`harmony_model="pop909"`): Markov de ordem k por contagem com suavização de Lidstone, P(x|ctx)=(c(ctx,x)+α)/(c(ctx)+α|V|), α escolhido na validação; avaliação por entropia cruzada (bits/token) e perplexidade 2^H no teste (`engines/probabilistic/markov.py`). Validade matemática ≠ qualidade estética.

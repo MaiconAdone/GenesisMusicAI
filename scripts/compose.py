@@ -44,6 +44,8 @@ def main() -> int:
     ap.add_argument("--no-memory", action="store_true", help="nao registra na memoria SQLite")
     ap.add_argument("--db", default=str(DEFAULT_DB), help="banco SQLite da memoria")
     ap.add_argument("--prompt", help="pedido em linguagem natural (substitui key/scale/bpm/title)")
+    ap.add_argument("--harmony-model", default="heuristic", choices=["heuristic", "pop909"],
+                    help="transicoes de graus: pesos heuristicos ou Markov aprendido do POP909")
     a = ap.parse_args()
 
     tracemalloc.start()
@@ -54,6 +56,7 @@ def main() -> int:
         params = request.params
     else:
         params = CompositionParams(title=a.title, key=a.key, scale=a.scale, bpm=a.bpm, seed=a.seed)
+    params.harmony_model = a.harmony_model
     g = compose(params)
     t_compose = time.perf_counter() - t0
     g.metrics = evaluate(g)
@@ -66,6 +69,8 @@ def main() -> int:
         }
 
     slug = f"{params.key}_{params.scale}_seed{params.seed}".replace("#", "s")
+    if params.harmony_model != "heuristic":
+        slug += f"_{params.harmony_model}"
     if request:
         slug = "prompt_" + slug
     out = Path(a.out) / slug

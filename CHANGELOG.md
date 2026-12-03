@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 — 2026-12-03
+- Dataset POP909 (MIT, 21,9 MB, SHA-256 registrado) em `datasets/raw/pop909/` (fora do Git).
+- `core/data/pop909.py`: leitor de acordes (rótulos Harte → qualidades do projeto), tonalidades,
+  melodia monofônica com mapa de andamentos; split determinístico por canção (80/10/10, seed 0).
+- `engines/probabilistic/markov.py`: Markov de ordem k com Lidstone, entropia cruzada,
+  perplexidade, α escolhido na validação. `corpus_tokens.py`: graus, acordes "ricos", intervalos
+  e durações. `learned.py`: carrega tabelas JSON.
+- `scripts/train_markov.py`: baseline Fase 3 → `models/markov/pop909_harmony_v1.json`, relatório
+  e registro na tabela `experiments`.
+- Compositor: `harmony_model="heuristic"|"pop909"` (`--harmony-model`); padrão inalterado.
+  Memória agrega preferências também por `harmony_model`.
+- 140 testes.
+
 ## 0.7.0 — 2026-12-03
 - PyTorch 2.11.0+cu128 instalado no `.venv` (dependência opcional `neural`; `setup.ps1 -Gpu`).
 - `core/hardware/device.py`: `select_device`, `gpu_info` (VRAM total/livre), `benchmark_matmul`

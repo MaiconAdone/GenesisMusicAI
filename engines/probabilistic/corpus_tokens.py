@@ -1,0 +1,92 @@
+"""Tokenização de canções anotadas (POP909) para os modelos de Markov.
+
+Harmonia: raiz relativa à tônica da região tonal → grau diatônico 0–6 (maior: 0 2 4 5 7 9 11;
+menor natural: 0 2 3 5 7 8 10). Raiz cromática, ausência de acorde (`N`) ou mudança de tonalidade
+encerram a sequência (não se cria transição artificial). Acordes consecutivos iguais são fundidos.
+Melodia: intervalo em semitons (±12, saturado) e duração quantizada; pausa longa encerra a frase.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+
+from core.data.pop909 import QUALITY_MAP, Song
+
+DEGREE_PCS = {"maj": (0, 2, 4, 5, 7, 9, 11), "min": (0, 2, 3, 5, 7, 8, 10)}
+DEGREES = list(range(7))
+INTERVALS = list(range(-12, 13))
+DURATIONS = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0)
+PHRASE_REST = 2.0  # tempos de pausa que encerram uma frase melódica
+
+
+def _split_runs(items: list) -> list[list]:
+    """Divide em None e funde repetições consecutivas."""
+    seqs, cur = [], []
+    for x in items:
+        if x is None:
+            if len(cur) > 1:
+                seqs.append(cur)
+            cur = []
+        elif not cur or cur[-1] != x:
+            cur.append(x)
+    if len(cur) > 1:
+        seqs.append(cur)
+    return seqs
+
+
+def harmony_sequences(song: Song, kind: str = "degree") -> dict[str, list[list]]:
+    """{'maj': [...], 'min': [...]} com tokens grau (int) ou 'rich' ('int:qualidade')."""
+    if kind not in ("degree", "rich"):
+        raise ValueError(kind)
+    out: dict[str, list[list]] = {"maj": [], "min": []}
+    stream: list[tuple[str, object]] = []  # (modo, token|None)
+    prev_key = None
+    for seg in song.chords:
+        key = song.key_at((seg.start + seg.end) / 2)
+        if prev_key is not None and key != prev_key:
+            stream.append((prev_key.mode, None))
+        prev_key = key
+        if seg.chord is None:
+            stream.append((key.mode, None))
+            continue
+        iv = (seg.chord.root - key.tonic) % 12
+        if kind == "rich":
+            stream.append((key.mode, f"{iv}:{seg.chord.quality}"))
+        else:
+            pcs = DEGREE_PCS[key.mode]
+            stream.append((key.mode, pcs.index(iv) if iv in pcs else None))
+    # separa por modo mantendo as quebras
+    for mode in out:
+        items = [tok if m == mode else None for m, tok in stream]
+        out[mode] = _split_runs(items)
+    return out
+
+
+def quantize_duration(d: float) -> float:
+    """Duração (tempos) → valor de DURATIONS mais próximo em escala logarítmica."""
+    if d <= 0:
+        raise ValueError("duração > 0")
+    return min(DURATIONS, key=lambda q: abs(math.log2(d / q)))
+
+
+def melody_sequences(song: Song) -> list[tuple[list[int], list[float]]]:
+    """Frases: (intervalos entre notas consecutivas, durações quantizadas de cada nota)."""
+    phrases, notes = [], []
+    for n in song.melody:
+        if notes and n.start - (notes[-1].start + notes[-1].dur) > PHRASE_REST:
+            phrases.append(notes)
+            notes = []
+        notes.append(n)
+    if notes:
+        phrases.append(notes)
+    out = []
+    for ph in phrases:
+        if len(ph) < 3:
+            continue
+        ivs = [max(-12, min(12, b.pitch - a.pitch)) for a, b in itertools.pairwise(ph)]
+        out.append((ivs, [quantize_duration(n.dur) for n in ph]))
+    return out
+
+
+RICH_VOCAB = [f"{iv}:{q}" for iv in range(12) for q in sorted(set(QUALITY_MAP.values()))]
