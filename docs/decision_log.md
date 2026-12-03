@@ -9,6 +9,12 @@
 | 2026-12-02 | Pipeline linear no composer (sem LangGraph) | escopo v0.1; LangGraph só quando houver ramificação/agentes | LangGraph | refatoração na Fase 5 |
 | 2026-12-02 | V7 secundário e SubV7 aplicados de trás para frente | garante que o alvo de cada substituição já seja definitivo (bug corrigido) | passada única para frente | — |
 | 2026-12-02 | Semicadência do B fixada antes das substituições | evitava SubV7 resolvendo em acorde substituído (D#7→A7) | — | — |
+| 2026-12-03 | Brain como máquina de estados própria (sem LangGraph) | fluxo linear com um laço; sem LLM; zero dependências; transições testáveis | LangGraph | reavaliar quando houver ramificação real/agentes LLM |
+| 2026-12-03 | Agentes = ferramentas sobre estado compartilhado | §12: "não exigir um LLM separado por agente" | um processo/LLM por agente | — |
+| 2026-12-03 | Restrições como portão; objetivo = média ponderada de preferências declaradas | violar pedido nunca compensa; pesos configuráveis e documentados | soma única | alvos heurísticos, não validados por ouvintes |
+| 2026-12-03 | Sem penalidade por notas fora da escala no objetivo | AGENTS.md regra 9 | penalizar cromatismo | — |
+| 2026-12-03 | Preferência humana só com n ≥ 3 por característica, peso 0,2, relativa à média geral | evita decidir por 1 avaliação; não domina o Crítico | média absoluta | lenta para aprender |
+| 2026-12-03 | Candidato 0 = seed original com modelos padrão | benchmark compara com a geração única real | todos aleatórios | — |
 | 2026-12-03 | Condições do ritmo = posição métrica + distância até a troca de acorde da nota atual | conhecidas antes do próximo ataque no compositor (harmonia vem antes da melodia) | acorde atual, duração | otimismo pelas anotações do POP909 |
 | 2026-12-03 | Baseline condicionado (`ContextMarkov`) antes de afirmar ganho neural | o v1 só parecia melhor por ignorar a métrica | comparar só com Markov puro | — |
 | 2026-12-03 | small_cond (0,44M) como padrão do `rhythm_model="neural"` | 1,46 vs 1,43 bits do base com 1/11 dos parâmetros; amostragem rápida na CPU | base_cond | — |

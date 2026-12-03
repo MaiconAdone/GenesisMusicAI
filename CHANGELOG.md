@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 — 2026-12-03
+- `core/brain/brain.py`: Genesis Brain v0.1 — máquina de estados explícita (INTERPRET → PLAN →
+  GENERATE ⇄ EVALUATE → SELECT → RECORD → DONE) com transições validadas, trilha auditável,
+  limites de candidatos/rodadas/tempo, candidatos com seeds derivadas e modelos alternados,
+  falha de candidato isolada, preferências humanas da memória (n ≥ 3) como ajuste.
+- `core/brain/resources.py`: Resource Manager (modelos harmônicos/rítmicos disponíveis e por quê).
+- `engines/critic/score.py`: pontuação configurável (perfil com pesos e alvos), restrições como
+  portão.
+- `compose.py --brain [--candidates --rounds --time-budget]`; relatório do Brain no manifesto.
+- `scripts/brain_bench.py`: 50 pedidos; ganho no objetivo +0,050 (IC 95% 0,037–0,066). 161 testes.
+
 ## 0.10.0 — 2026-12-03
 - POP909: tempos fortes (`beat_midi.txt`) e trocas de acorde convertidos para tempos do MIDI
   (`seconds_to_beats`).

@@ -7,7 +7,7 @@
 | 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Faltam contraponto real, reharmonização P/L/R, arranjo, MusicXML |
 | 3 — Probabilística | **Baseline v0.8**: Markov aprendido do POP909 (harmonia integrada; melodia avaliada) |
 | 4 — Modelos neurais | **Em andamento**: Genesis Rhythm v2 condicionado, integrado ao compositor (opcional) |
-| 5 — Genesis Brain | Não iniciada |
+| 5 — Genesis Brain | **Iniciada v0.1**: máquina de estados, Crítico/Recursos/Memória como agentes-ferramenta; sem LangGraph |
 | 6 — Evolutiva | Não iniciada |
 | 7 — Studio | Não iniciada |
 | 8 — Produção avançada | Não iniciada |
@@ -29,4 +29,7 @@
    ganho pequeno e significativo sobre Markov 4; 4,8M sobreajusta, 0,43M basta.
 10. ~~Ritmo com posição métrica e condicionamento harmônico; uso opcional no gerador de melodia.~~
     feito (v0.10.0). **Pendente do usuário:** ouvir e avaliar os pares de `outputs/ab/rhythm_v2/`.
-11. Genesis Brain (Fase 5): orquestração de motores por agente com crítico no laço.
+11. ~~Genesis Brain (Fase 5): orquestração com crítico no laço.~~ feito (v0.11.0, v0.1 determinístico).
+12. Validar o perfil do Crítico com avaliações humanas (correlação objetivo × nota) antes de
+    ajustar pesos; transformar candidatos (reparo local) em vez de só regerar.
+13. Studio (Fase 7): interface local (piano roll, reprodução, avaliação) sobre a GMR.

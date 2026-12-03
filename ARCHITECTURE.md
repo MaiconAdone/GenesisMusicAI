@@ -59,6 +59,17 @@ probabilística; `scripts/train_rhythm.py` treina e compara com Markov. Checkpoi
 `checkpoints/` (fora do Git). Desde a v0.10, `rhythm_model="neural"` faz o compositor importar o
 modelo (import tardio; PyTorch só é exigido nesse caso) e amostrar os ritmos dos motivos na CPU.
 
+## v0.11: Genesis Brain
+```
+pedido (texto | CompositionParams)
+  → INTERPRET (nl_parser) → PLAN (Resource Manager + variações determinísticas)
+  → GENERATE (composer) ⇄ EVALUATE (critic.metrics + critic.score + preferências da memória)
+  → SELECT (restrições > satisfação > objetivo+preferência; empate → menor índice)
+  → RECORD (memória: composição + experimento) → DONE
+```
+Limites: candidatos por rodada, rodadas, tempo. A trilha (`trace`) e o ranking vão para o
+manifesto (`compose.py --brain`) e para `GMR.constraints["brain"]`.
+
 ## GMR (v0.2.0 adiciona `key_regions`)
 `core/gmr/schema.py`: GMR{id, seed, key, scale, tuning, bpm, time_signature, sections[], chords[],
 tracks[notes[]], constraints, provenance, metrics}. Tempo em beats; altura MIDI `float`

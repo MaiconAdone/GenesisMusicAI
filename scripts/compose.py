@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from core.brain.brain import BrainConfig, GenesisBrain
 from core.memory.store import DEFAULT_DB, GenesisMemory
 from core.reasoning.nl_parser import parse
 from engines.composer.composer import COMPOSER_VERSION, CompositionParams, compose
@@ -48,6 +49,11 @@ def main() -> int:
                     help="transicoes de graus: pesos heuristicos ou Markov aprendido do POP909")
     ap.add_argument("--rhythm-model", default="cells", choices=["cells", "neural"],
                     help="ritmo dos motivos: celulas fixas ou Genesis Rhythm v2 (requer PyTorch)")
+    ap.add_argument("--brain", action="store_true",
+                    help="Genesis Brain: gera candidatos, avalia com o critico e escolhe o melhor")
+    ap.add_argument("--candidates", type=int, default=4, help="candidatos por rodada (--brain)")
+    ap.add_argument("--rounds", type=int, default=3, help="rodadas maximas (--brain)")
+    ap.add_argument("--time-budget", type=float, default=60.0, help="segundos (--brain)")
     a = ap.parse_args()
 
     tracemalloc.start()
@@ -60,7 +66,20 @@ def main() -> int:
         params = CompositionParams(title=a.title, key=a.key, scale=a.scale, bpm=a.bpm, seed=a.seed)
     params.harmony_model = a.harmony_model
     params.rhythm_model = a.rhythm_model
-    g = compose(params)
+    brain_report = None
+    if a.brain:
+        cfg = BrainConfig(candidates_per_round=a.candidates, max_rounds=a.rounds,
+                          time_budget_s=a.time_budget)
+        mem = None if a.no_memory else GenesisMemory(a.db)  # preferências humanas, se houver
+        fix = tuple(k for k, default in (("harmony_model", "heuristic"), ("rhythm_model", "cells"))
+                    if getattr(params, k) != default)  # flag explícita = escolha do usuário
+        result = GenesisBrain(cfg, memory=mem).run(params, fix=fix)
+        g, brain_report = result.best.gmr, result.report()
+        params = result.best.params
+        print(f"brain: {len(result.candidates)} candidatos, escolhido #{result.best.index} "
+              f"(objetivo {result.best.score.objective}, parada: {result.stop_reason})")
+    else:
+        g = compose(params)
     t_compose = time.perf_counter() - t0
     g.metrics = evaluate(g)
     if request:
@@ -76,6 +95,8 @@ def main() -> int:
         slug += f"_{params.harmony_model}"
     if params.rhythm_model != "cells":
         slug += f"_rhythm-{params.rhythm_model}"
+    if a.brain:
+        slug += "_brain"
     if request:
         slug = "prompt_" + slug
     out = Path(a.out) / slug
@@ -119,7 +140,7 @@ def main() -> int:
         "progression": spelled_progression(g),
         "tracks": {t.name: {"role": t.role, "program": t.program, "notes": len(t.notes)} for t in g.tracks},
         "request": g.constraints.get("request"),
-        "audio": audio, "metrics": g.metrics,
+        "audio": audio, "metrics": g.metrics, "brain": brain_report,
         "resources": {"compose_s": round(t_compose, 4), "render_s": round(t_render, 3),
                       "python_peak_alloc_mb": round(peak_mem / 2**20, 2), "gpu_used": False,
                       "python": platform.python_version()},

@@ -1,5 +1,25 @@
 # Status do projeto
 
+## 2026-12-03 — v0.11.0: Genesis Brain v0.1
+- `pytest`: **161 passed**; `ruff`: limpo.
+- Testado: sequência de estados e transição inválida, determinismo, parada por alvo e por tempo
+  (relógio falso), modelo indisponível recusado, candidato com falha isolado, pedido em linguagem
+  natural + registro na memória, bônus de preferência só com n ≥ 3 (valores conferidos à mão).
+- Benchmark (`outputs/experiments/brain_v0_1/bench.json`; 5 tonalidades/modos × 10 seeds,
+  8 candidatos, sem memória):
+
+| Modo | Objetivo único | Objetivo Brain | Ganho (IC 95%) | Candidato 0 escolhido | s/pedido |
+|---|---|---|---|---|---|
+| só seeds | 0,809 | 0,852 | +0,044 (0,031–0,059) | 30% | 0,10 |
+| seeds + modelos | 0,809 | 0,859 | +0,050 (0,037–0,066) | 24% | 0,51 |
+
+- Leitura honesta: o ganho é **por construção** (o Brain escolhe pelo mesmo objetivo que é
+  medido) e mede só preferências declaradas do Crítico, não qualidade percebida. A geração única
+  nunca violou restrições (0/50), então o portão não foi exercido neste conjunto. Explorar modelos
+  não difere significativamente de só variar seeds (ICs sobrepostos); o Crítico escolheu os 4 pares
+  de modelos em proporções parecidas (14/14/12/10) — não há preferência objetiva clara.
+- Próximo passo necessário: correlacionar o objetivo do Crítico com notas humanas (item 12).
+
 ## 2026-12-03 — v0.10.0: Genesis Rhythm v2 (métrica + harmonia) no compositor
 - `pytest`: **151 passed**; `ruff`: limpo.
 - Dados: tempos das linhas de `beat_midi.txt` = tempos do MIDI em 907/909 canções; 95% dos
