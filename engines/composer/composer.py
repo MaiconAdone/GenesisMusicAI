@@ -1,0 +1,185 @@
+"""Compositor cientifico-algoritmico v0.1 (primeira entrega funcional).
+
+Pipeline: parametros -> forma/tensao -> progressoes (Markov funcional + V7 secundarios + SubV7
+contextual) -> motivo e variacoes -> melodia -> acompanhamento com conducao parcimoniosa ->
+baixo -> percussao euclidiana -> GMR validada.
+Deterministico por seed (random.Random isolado).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import random
+from dataclasses import asdict, dataclass, field
+
+from core.gmr.schema import GMR, ChordEvent, Note, Provenance, Section, Track, Tuning
+from engines.harmonic import progression as harm
+from engines.melody import motif as mel
+from engines.rhythm.rhythm import euclidean, polyrhythm
+from scientific_core.geometry.tonal_geometry import nearest_voicing
+from scientific_core.mathematics.pitch import NOTE_NAMES, midi_to_freq, name_to_pc
+from scientific_core.music_theory.chords import Chord
+from scientific_core.music_theory.scales import Scale
+
+COMPOSER_VERSION = "0.1.0"
+
+
+@dataclass
+class SectionSpec:
+    name: str
+    bars: int
+    tension: float
+
+
+@dataclass
+class CompositionParams:
+    title: str = "Genesis Study"
+    key: str = "D"
+    scale: str = "minor"
+    bpm: float = 96.0
+    seed: int = 42
+    form: list[SectionSpec] = field(default_factory=lambda: [
+        SectionSpec("intro", 4, 0.2), SectionSpec("A", 8, 0.45), SectionSpec("B", 8, 0.8),
+        SectionSpec("A2", 8, 0.55), SectionSpec("outro", 4, 0.15),
+    ])
+    secondary_dominant_prob: float = 0.35
+    tritone_sub_prob: float = 0.5
+    kick: tuple[int, int] = (3, 8)   # E(k, n) em semicolcheias de meio compasso -> grade 16
+    snare: tuple[int, int] = (2, 16)
+    hat: tuple[int, int] = (11, 16)
+    polyrhythm: tuple[int, int] | None = (3, 2)  # aplicado em secoes de tensao >= 0.6
+
+
+GM_DRUMS = {"kick": 36, "snare": 38, "hat": 42, "rim": 37}
+
+
+def compose(p: CompositionParams) -> GMR:
+    rng = random.Random(p.seed)
+    tonic = name_to_pc(p.key)
+    scale = Scale(tonic, p.scale)
+    bpb = 4.0
+
+    melody_notes: list[Note] = []
+    harmony_notes: list[Note] = []
+    bass_notes: list[Note] = []
+    drum_notes: list[Note] = []
+    chord_events: list[ChordEvent] = []
+    sections: list[Section] = []
+
+    base_motif = mel.generate_motif(rng, bpb)
+    secondary_motif = mel.generate_motif(rng, bpb)
+    voicing = [57, 60, 64, 67]  # vozes iniciais (serao reconduzidas)
+    bar = 0
+
+    for spec in p.form:
+        sections.append(Section(name=spec.name, start_bar=bar, bars=spec.bars, tension=spec.tension))
+        chords = harm.functional_progression(scale, spec.bars, rng, sevenths=spec.tension > 0.3,
+                                             start=0 if spec.name != "B" else 5,
+                                             cadence=spec.name != "B")
+        if spec.name == "B":  # semicadencia no V; definida ANTES das substituicoes (contexto correto)
+            chords[-1] = Chord((tonic + 7) % 12, "7", "V")
+        chords = harm.add_secondary_dominants(chords, rng, p.secondary_dominant_prob * (0.5 + spec.tension))
+        chords = harm.contextual_tritone_subs(chords, rng, p.tritone_sub_prob * spec.tension)
+        theme = secondary_motif if spec.name == "B" else base_motif
+        vel_base = int(55 + 50 * spec.tension)
+
+        for i, ch in enumerate(chords):
+            t0 = (bar + i) * bpb
+            chord_events.append(ChordEvent(start=t0, duration=bpb, root=ch.root, quality=ch.quality,
+                                           symbol=ch.symbol, function=ch.function,
+                                           pitch_classes=list(ch.pitch_classes), tags=list(ch.tags)))
+            # --- harmonia: conducao parcimoniosa de 4 vozes
+            pcs = ch.pitch_classes[:4] if len(ch.pitch_classes) >= 4 else ch.pitch_classes
+            voicing = nearest_voicing(voicing, pcs, low=52, high=76)
+            if spec.tension < 0.3:
+                for n in voicing:
+                    harmony_notes.append(_note(n, t0, bpb, vel_base - 15))
+            else:
+                for beat in (0.0, 1.5, 2.5) if spec.tension >= 0.6 else (0.0, 2.0):
+                    d = 1.5 if beat == 0.0 and spec.tension >= 0.6 else (1.0 if spec.tension >= 0.6 else 2.0)
+                    for n in voicing:
+                        harmony_notes.append(_note(n, t0 + beat, d, vel_base - 12))
+            # --- baixo: fundamental + quinta/aproximacao cromatica ao proximo acorde
+            root_b = 36 + ((ch.root - 36) % 12)
+            nxt = chords[i + 1] if i + 1 < len(chords) else Chord(tonic, "min")
+            if spec.tension < 0.3:
+                bass_notes.append(_note(root_b, t0, bpb, vel_base))
+            else:
+                approach = 36 + ((nxt.root - 36) % 12)
+                approach += -1 if approach > root_b else 1
+                for beat, pitch, d in ((0.0, root_b, 1.5), (1.5, root_b + 7, 0.5),
+                                       (2.0, root_b, 1.0), (3.0, approach, 1.0)):
+                    bass_notes.append(_note(pitch, t0 + beat, d, vel_base + 5))
+            # --- melodia (intro/outro: so a partir da segunda metade)
+            if spec.name in ("intro", "outro") and i < spec.bars // 2:
+                continue
+            kind = "original" if i % 4 == 0 else rng.choice(mel.VARIATIONS)
+            mot = mel.vary(theme, kind, rng)
+            anchor = rng.choice([0, 2, 4]) + (2 if spec.tension > 0.6 else 0)
+            for pitch, st, du, strong in mel.realize(mot, scale, ch, t0, anchor, 72, 62, 86):
+                # restricao de conducao: saltos > oitava sao dobrados para dentro da oitava
+                if melody_notes:
+                    prev = int(melody_notes[-1].pitch)
+                    while pitch - prev > 12 and pitch - 12 >= 55:
+                        pitch -= 12
+                    while prev - pitch > 12 and pitch + 12 <= 91:
+                        pitch += 12
+                accent = 10 if strong else 0
+                melody_notes.append(_note(pitch, st, du * 0.95, min(127, vel_base + accent)))
+            # --- percussao euclidiana (16 semicolcheias por compasso)
+            if spec.name != "intro":
+                drum_notes += _drum_bar(p, t0, spec.tension, vel_base)
+        bar += spec.bars
+
+    key_name = f"{NOTE_NAMES[tonic]} {p.scale}"
+    pid = hashlib.sha1(f"{p.title}|{p.seed}|{COMPOSER_VERSION}".encode()).hexdigest()[:12]
+    params = asdict(p)
+    tracks = [
+        Track(name="Melody", role="melody", program=0, channel=0, timbre="bell_piano", gain=0.9,
+              notes=melody_notes),
+        Track(name="Strings", role="harmony", program=48, channel=1, timbre="strings", gain=0.45,
+              notes=harmony_notes),
+        Track(name="Bass", role="bass", program=33, channel=2, timbre="bass", gain=0.8, notes=bass_notes),
+        Track(name="Drums", role="drums", program=0, channel=9, is_drum=True, timbre="drums", gain=0.7,
+              notes=drum_notes),
+    ]
+    return GMR(id=pid, title=p.title, seed=p.seed, key_tonic=tonic, key_name=key_name, scale=p.scale,
+               tuning=Tuning(), bpm=p.bpm, time_signature=(4, 4), sections=sections,
+               chords=chord_events, tracks=tracks,
+               constraints={"key": key_name, "bpm": p.bpm, "bars": bar},
+               provenance=Provenance(generator=f"genesis.composer/{COMPOSER_VERSION}",
+                                     engines={"harmonic": harm.ENGINE_VERSION,
+                                              "melody": mel.ENGINE_VERSION},
+                                     parameters=params))
+
+
+def _note(pitch: int, start: float, dur: float, vel: int) -> Note:
+    return Note(pitch=pitch, start=round(start, 6), duration=round(dur, 6),
+                velocity=max(1, min(127, vel)), frequency=round(midi_to_freq(pitch), 4),
+                pitch_class=pitch % 12)
+
+
+def _drum_bar(p: CompositionParams, t0: float, tension: float, vel: int) -> list[Note]:
+    step = 0.25
+    out: list[Note] = []
+    k8 = euclidean(*p.kick)
+    kick = k8 + k8  # meio compasso repetido
+    snare = euclidean(*p.snare, rotation=4)  # onsets nos tempos 2 e 4
+    hat = euclidean(*p.hat) if tension >= 0.4 else euclidean(4, 16)
+    for i in range(16):
+        t = t0 + i * step
+        if kick[i]:
+            out.append(Note(pitch=GM_DRUMS["kick"], start=t, duration=step, velocity=min(127, vel + 10)))
+        if snare[i]:
+            out.append(Note(pitch=GM_DRUMS["snare"], start=t, duration=step, velocity=min(127, vel + 5)))
+        if hat[i]:
+            out.append(Note(pitch=GM_DRUMS["hat"], start=t, duration=step,
+                            velocity=max(1, vel - 20 + (8 if i % 4 == 0 else 0))))
+    if p.polyrhythm and tension >= 0.6:  # rim em 3 contra 2 (grade MMC) sobre cada meio compasso
+        grid, pa, _ = polyrhythm(*p.polyrhythm)
+        for half in (0.0, 2.0):
+            for j, on in enumerate(pa):
+                if on:
+                    out.append(Note(pitch=GM_DRUMS["rim"], start=t0 + half + j * 2.0 / grid,
+                                    duration=0.25, velocity=max(1, vel - 10)))
+    return out

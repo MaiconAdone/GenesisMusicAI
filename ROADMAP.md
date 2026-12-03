@@ -1,0 +1,23 @@
+# Roadmap
+
+| Fase | Status |
+|---|---|
+| 0 — Diagnóstico e infraestrutura | **Parcial**: diagnóstico, venv, caches, Git, scripts. Falta PyTorch/CUDA e FFmpeg (aguardam autorização) |
+| 1 — Scientific Core | **Concluída v0.1** (PCs, intervalos, frequências, escalas, acordes, geometria, simetrias, quintas, trítono, Fourier, Lissajous, euclidianos; testada). Wavelets pendentes |
+| 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Faltam contraponto real, reharmonização P/L/R, arranjo, MusicXML |
+| 3 — Probabilística | Markov heurístico existe; falta aprender de corpus e baseline |
+| 4 — Modelos neurais | Não iniciada |
+| 5 — Genesis Brain | Não iniciada |
+| 6 — Evolutiva | Não iniciada |
+| 7 — Studio | Não iniciada |
+| 8 — Produção avançada | Não iniciada |
+| 9 — Evolução | Não iniciada |
+
+## Próximas tarefas (ordem)
+1. Commit inicial do repositório.
+2. Interpretação de pedido em linguagem natural → `CompositionParams` (parser determinístico).
+3. Modulação (tonal navigation) e reharmonização por P/L/R.
+4. Contraponto de 1ª espécie e contramelodia.
+5. Exportação MusicXML (music21) e FFmpeg para MP3/FLAC.
+6. Memória SQLite de composições e avaliações humanas.
+7. Instalar PyTorch CUDA e medir VRAM (Fase 4).

@@ -1,0 +1,36 @@
+# Status do projeto — 2026-12-02 (v0.1.0)
+
+## Evidências
+- `pytest`: **40 passed** (scientific, unit, integration). `ruff check .`: limpo.
+- Teste de 40 seeds × 5 escalas × 7 tonalidades: 100% das restrições explícitas; 0 saltos > oitava;
+  100% de notas de acorde em tempos fortes; SubV7 sempre resolve meio-tom abaixo.
+- Reprodutibilidade: duas execuções com seed 42 geram MIDI com SHA-256 idêntico.
+
+## Primeira composição — `outputs/compositions/D_minor_seed42/`
+Ré menor, 96 BPM, 32 compassos (intro 4, A 8, B 8, A2 8, outro 4), 4 faixas, 1013 notas, 82 s.
+
+Progressão: `Dm A7 D#7 Dm | Dm7 E7 A7 Dm7 Em7b5 A7 D#7 Dm7 | A#maj7 Gm7 Dm7 D7 Gm7 E7 A7 A7 | Dm7 E7 A7 Dm7 Fmaj7 Gm7 D#7 Dm7 | Dm E7 A7 Dm`
+(D#7/A#maj7 = Eb7/Bbmaj7 — grafia enarmônica ainda só com sustenidos).
+
+| Métrica | Valor |
+|---|---|
+| MIDI roundtrip | 1013/1013 notas — válido |
+| Restrições | 1,0 |
+| Melodia: na escala / notas de acorde em tempo forte | 0,968 / 1,0 |
+| Entropia de PCs da melodia | 2,914 bits |
+| Graus conjuntos / intervalo médio | 0,395 / 3,0 st |
+| Repetição motívica | 0,312 |
+| Dominantes secundárias / SubV7 | 5 / 3 |
+| Condução média entre tríades | 2,97 st |
+| Correlação tensão × dinâmica | 0,996 |
+| Áudio | 82,0 s, 44,1 kHz estéreo 16 bit, pico −1 dBFS, RMS −19,24 dBFS |
+
+## Recursos medidos
+Composição 0,07 s; renderização WAV 4,2–10,7 s (CPU); pico de alocação Python 153 MB; GPU não usada.
+
+## Limitações conhecidas
+- Sem modulação, contraponto real, reharmonização P/L/R no compositor, MusicXML, MP3/FLAC.
+- Grafia enarmônica só com sustenidos; timbres aditivos simples; sem reverb/mixagem real.
+- Pesos de Markov heurísticos; sem aprendizado; sem avaliação humana ainda.
+- Melodia com baixa proporção de graus conjuntos (0,40) — candidato a ajuste.
+- Linguagem natural ainda não interpretada (entrada por parâmetros).

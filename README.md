@@ -1,0 +1,30 @@
+# Genesis Music AI
+
+IA musical neuro-simbólica local. Estado atual: **v0.1.0** — núcleo científico (Fase 1) e
+compositor algorítmico determinístico (primeira entrega). Sem redes neurais ainda.
+
+## Uso rápido (PowerShell)
+```powershell
+.\setup.ps1                      # cria .venv (Python 3.12), instala e roda os testes
+.\start.ps1 -Key D -Scale minor -Bpm 96 -Seed 42
+.venv\Scripts\python.exe -m pytest -q
+```
+Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.json` e `manifest.json`
+(parâmetros, progressão, métricas, recursos e SHA-256 dos arquivos).
+
+## O que existe
+| Módulo | Conteúdo |
+|---|---|
+| `scientific_core/mathematics/pitch.py` | MIDI↔Hz, N-EDO, cents, PC, Tₙ, Iₙ, quintas, SubV7, forma normal/prima, vetor intervalar, simetrias |
+| `scientific_core/music_theory/` | 18 escalas/modos, 19 qualidades de acorde, campo harmônico, V7 secundário, SubV7, guide tones |
+| `scientific_core/geometry/` | círculo cromático, ciclo de quintas, Tonnetz, P/L/R, distância e condução de vozes |
+| `scientific_core/acoustics/` | série harmônica, síntese aditiva, batimentos, Lissajous, FFT/STFT, ADSR |
+| `engines/rhythm` | ritmos euclidianos, polirritmia (MMC), swing, humanização |
+| `engines/harmonic` | progressões funcionais (Markov), dominantes secundárias, SubV7 contextual |
+| `engines/melody` | motivos, sequência, inversão, retrógrado, aumentação, variação rítmica, realização |
+| `engines/composer` | forma com curva de tensão, 4 faixas (melodia, cordas, baixo, bateria) |
+| `engines/synthesis` | exportação MIDI (mido), WAV (síntese própria NumPy) e JSON |
+| `engines/critic` | métricas objetivas (escala, notas de acorde, entropia, condução, restrições) |
+| `core/gmr` | Genesis Musical Representation v0.1.0 (Pydantic) |
+
+Ver `ARCHITECTURE.md`, `ROADMAP.md` e `docs/project_status.md`.
