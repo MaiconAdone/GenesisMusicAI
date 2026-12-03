@@ -1,4 +1,17 @@
-# Status do projeto — 2026-12-02 (v0.1.0)
+# Status do projeto
+
+## 2026-12-03 — v0.2.0: pedido em linguagem natural
+- `pytest`: **60 passed**; `ruff`: limpo.
+- Exemplo do MASTER_PROMPT §23 → `outputs/compositions/prompt_D_minor_seed42/`:
+  Ré menor, 96 BPM, 96 compassos (intro 12, A 24, B 24, A2 24, outro 12), duração-alvo 240 s,
+  obtida 240 s (+2 s de cauda no WAV). Faixas: Piano (melodia, 373 notas), Strings (harmonia, 1056),
+  Cello (baixo, 312); sem bateria. 3:2 entre cordas (tercinas) e violoncelo (semínimas) no clímax.
+- Métricas: restrições 1,0; MIDI 1741/1741 notas; notas de acorde em tempo forte 1,0; na escala 0,90;
+  21 acordes distintos; 17 dominantes secundárias; 15 SubV7; correlação tensão × dinâmica 0,996;
+  RMS −15,77 dBFS. Composição 0,11 s; renderização 6,4 s; pico 450 MB; sem GPU.
+- **Não atendido:** modulação para Fá maior (declarado em `request.unsupported`; próximo item do roadmap).
+
+## 2026-12-02 — v0.1.0
 
 ## Evidências
 - `pytest`: **40 passed** (scientific, unit, integration). `ruff check .`: limpo.

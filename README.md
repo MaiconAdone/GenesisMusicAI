@@ -8,7 +8,10 @@ compositor algorítmico determinístico (primeira entrega). Sem redes neurais ai
 .\setup.ps1                      # cria .venv (Python 3.12), instala e roda os testes
 .\start.ps1 -Key D -Scale minor -Bpm 96 -Seed 42
 .venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\python.exe scripts\compose.py --prompt "Peça de dois minutos em Lá menor com flauta, harpa e contrabaixo, clímax e resolução final"
 ```
+O parser é determinístico (sem LLM); o que o pedido menciona e ainda não é suportado aparece em
+`request.unsupported` no manifesto.
 Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.json` e `manifest.json`
 (parâmetros, progressão, métricas, recursos e SHA-256 dos arquivos).
 
@@ -25,6 +28,7 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/composer` | forma com curva de tensão, 4 faixas (melodia, cordas, baixo, bateria) |
 | `engines/synthesis` | exportação MIDI (mido), WAV (síntese própria NumPy) e JSON |
 | `engines/critic` | métricas objetivas (escala, notas de acorde, entropia, condução, restrições) |
+| `core/reasoning/nl_parser.py` | linguagem natural (PT/EN) → parâmetros de composição |
 | `core/gmr` | Genesis Musical Representation v0.1.0 (Pydantic) |
 
 Ver `ARCHITECTURE.md`, `ROADMAP.md` e `docs/project_status.md`.

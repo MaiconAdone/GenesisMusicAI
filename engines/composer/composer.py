@@ -1,4 +1,4 @@
-"""Compositor cientifico-algoritmico v0.1 (primeira entrega funcional).
+﻿"""Compositor cientifico-algoritmico v0.1 (primeira entrega funcional).
 
 Pipeline: parametros -> forma/tensao -> progressoes (Markov funcional + V7 secundarios + SubV7
 contextual) -> motivo e variacoes -> melodia -> acompanhamento com conducao parcimoniosa ->
@@ -21,7 +21,7 @@ from scientific_core.mathematics.pitch import NOTE_NAMES, midi_to_freq, name_to_
 from scientific_core.music_theory.chords import Chord
 from scientific_core.music_theory.scales import Scale
 
-COMPOSER_VERSION = "0.1.0"
+COMPOSER_VERSION = "0.2.0"
 
 
 @dataclass
@@ -29,6 +29,12 @@ class SectionSpec:
     name: str
     bars: int
     tension: float
+
+
+@dataclass
+class InstrumentSpec:
+    name: str
+    program: int  # General MIDI 0..127
 
 
 @dataclass
@@ -48,6 +54,25 @@ class CompositionParams:
     snare: tuple[int, int] = (2, 16)
     hat: tuple[int, int] = (11, 16)
     polyrhythm: tuple[int, int] | None = (3, 2)  # aplicado em secoes de tensao >= 0.6
+    instruments: dict[str, InstrumentSpec] = field(default_factory=lambda: {
+        "melody": InstrumentSpec("Piano", 0),
+        "harmony": InstrumentSpec("Strings", 48),
+        "bass": InstrumentSpec("Electric Bass", 33),
+    })
+    drums: bool = True
+
+
+def timbre_for(program: int, role: str) -> str:
+    """Timbre aditivo aproximado pela familia General MIDI."""
+    if role == "bass" and (32 <= program <= 39 or program in (42, 43)):
+        return "bass" if program < 40 else "strings"
+    if 0 <= program <= 7:
+        return "bell_piano"
+    if 40 <= program <= 51:
+        return "strings"
+    if 32 <= program <= 39:
+        return "bass"
+    return "additive"
 
 
 GM_DRUMS = {"kick": 36, "snare": 38, "hat": 42, "rim": 37}
@@ -91,9 +116,17 @@ def compose(p: CompositionParams) -> GMR:
             # --- harmonia: conducao parcimoniosa de 4 vozes
             pcs = ch.pitch_classes[:4] if len(ch.pitch_classes) >= 4 else ch.pitch_classes
             voicing = nearest_voicing(voicing, pcs, low=52, high=76)
+            poly = p.polyrhythm is not None and spec.tension >= 0.6
             if spec.tension < 0.3:
                 for n in voicing:
                     harmony_notes.append(_note(n, t0, bpb, vel_base - 15))
+            elif poly:  # harmonia em a ataques por meio compasso contra b do baixo (ex.: 3:2)
+                a, _ = p.polyrhythm
+                for half in (0.0, 2.0):
+                    for j in range(a):
+                        for n in voicing:
+                            harmony_notes.append(_note(n, t0 + half + j * 2.0 / a, 2.0 / a * 0.95,
+                                                       vel_base - 12 + (6 if j == 0 else 0)))
             else:
                 for beat in (0.0, 1.5, 2.5) if spec.tension >= 0.6 else (0.0, 2.0):
                     d = 1.5 if beat == 0.0 and spec.tension >= 0.6 else (1.0 if spec.tension >= 0.6 else 2.0)
@@ -107,8 +140,16 @@ def compose(p: CompositionParams) -> GMR:
             else:
                 approach = 36 + ((nxt.root - 36) % 12)
                 approach += -1 if approach > root_b else 1
-                for beat, pitch, d in ((0.0, root_b, 1.5), (1.5, root_b + 7, 0.5),
-                                       (2.0, root_b, 1.0), (3.0, approach, 1.0)):
+                if poly:  # b ataques por meio compasso (b=2 -> seminimas), contra a da harmonia
+                    _, b = p.polyrhythm
+                    pitches = [root_b, root_b + 7] * b
+                    pattern = [(half + j * 2.0 / b, pitches[j], 2.0 / b)
+                               for half in (0.0, 2.0) for j in range(b)]
+                    pattern[-1] = (pattern[-1][0], approach, pattern[-1][2])
+                else:
+                    pattern = [(0.0, root_b, 1.5), (1.5, root_b + 7, 0.5),
+                               (2.0, root_b, 1.0), (3.0, approach, 1.0)]
+                for beat, pitch, d in pattern:
                     bass_notes.append(_note(pitch, t0 + beat, d, vel_base + 5))
             # --- melodia (intro/outro: so a partir da segunda metade)
             if spec.name in ("intro", "outro") and i < spec.bars // 2:
@@ -127,22 +168,23 @@ def compose(p: CompositionParams) -> GMR:
                 accent = 10 if strong else 0
                 melody_notes.append(_note(pitch, st, du * 0.95, min(127, vel_base + accent)))
             # --- percussao euclidiana (16 semicolcheias por compasso)
-            if spec.name != "intro":
+            if p.drums and spec.name != "intro":
                 drum_notes += _drum_bar(p, t0, spec.tension, vel_base)
         bar += spec.bars
 
     key_name = f"{NOTE_NAMES[tonic]} {p.scale}"
     pid = hashlib.sha1(f"{p.title}|{p.seed}|{COMPOSER_VERSION}".encode()).hexdigest()[:12]
     params = asdict(p)
-    tracks = [
-        Track(name="Melody", role="melody", program=0, channel=0, timbre="bell_piano", gain=0.9,
-              notes=melody_notes),
-        Track(name="Strings", role="harmony", program=48, channel=1, timbre="strings", gain=0.45,
-              notes=harmony_notes),
-        Track(name="Bass", role="bass", program=33, channel=2, timbre="bass", gain=0.8, notes=bass_notes),
-        Track(name="Drums", role="drums", program=0, channel=9, is_drum=True, timbre="drums", gain=0.7,
-              notes=drum_notes),
-    ]
+    tracks = []
+    for ch_idx, (role, notes, gain) in enumerate((("melody", melody_notes, 0.9),
+                                                  ("harmony", harmony_notes, 0.45),
+                                                  ("bass", bass_notes, 0.8))):
+        inst = p.instruments[role]
+        tracks.append(Track(name=inst.name, role=role, program=inst.program, channel=ch_idx,
+                            timbre=timbre_for(inst.program, role), gain=gain, notes=notes))
+    if p.drums:
+        tracks.append(Track(name="Drums", role="drums", program=0, channel=9, is_drum=True,
+                            timbre="drums", gain=0.7, notes=drum_notes))
     return GMR(id=pid, title=p.title, seed=p.seed, key_tonic=tonic, key_name=key_name, scale=p.scale,
                tuning=Tuning(), bpm=p.bpm, time_signature=(4, 4), sections=sections,
                chords=chord_events, tracks=tracks,
