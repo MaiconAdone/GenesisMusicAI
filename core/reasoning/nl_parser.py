@@ -1,4 +1,4 @@
-﻿"""Interpretacao deterministica de pedidos em linguagem natural (PT/EN) -> CompositionParams.
+"""Interpretacao deterministica de pedidos em linguagem natural (PT/EN) -> CompositionParams.
 
 Sem LLM: regras e expressoes regulares auditaveis. Tudo que o pedido menciona e o sistema ainda
 nao suporta vai para `unsupported` (nunca e ignorado em silencio).
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from engines.composer.composer import CompositionParams, InstrumentSpec, SectionSpec
 
-PARSER_VERSION = "0.4.0"
+PARSER_VERSION = "0.5.0"
 
 _NOTE_PT = {"do": "C", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
 _ACC = {"sustenido": "#", "#": "#", "sharp": "#", "-sharp": "#",
@@ -212,9 +212,10 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
             not re.search(r"sem (contrapont|contramelodi)", t):
         p.counterpoint = True
         rec["counterpoint"] = True
-    if re.search(r"\b(2a?|2nd|segunda|second)\s+(especie|species)\b", t) and p.counterpoint:
-        p.counterpoint_species = 2
-        rec["counterpoint_species"] = 2
+    for sp, pat in ((2, r"2a?|2nd|segunda|second"), (3, r"3a?|3rd|terceira|third")):
+        if re.search(rf"\b({pat})\s+(especie|species)\b", t) and p.counterpoint:
+            p.counterpoint_species = sp
+            rec["counterpoint_species"] = sp
     for feat, label in ((r"\bletra|lyrics|\bvoz\b|cantad", "voz/letra"),
                         (r"harmonia negativa|negative harmony", "harmonia negativa"),
                         (r"\bmp3\b|\bflac\b", "exportacao MP3/FLAC"),

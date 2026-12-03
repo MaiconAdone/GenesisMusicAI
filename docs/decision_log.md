@@ -67,3 +67,5 @@
 | 2026-12-03 | Na 2ª espécie livre, nota fora do acorde no tempo fraco tem tratamento de passagem | coerência com a harmonia (baixo/cordas), não só com a melodia | só dissonância contra a melodia | menos variedade no tempo fraco |
 | 2026-12-03 | Cadência estrita em modo menor admite o 6º grau elevado | sem ele não existe 5ª–6ª→8ª acima do 2º grau em menor harmônica (0/30 soluções) | proibir a cadência acima | — |
 | 2026-12-03 | `counterpoint_species` omitido dos parâmetros quando 1; GMR_VERSION inalterada | parâmetros/impressões digitais antigos idênticos; o formato da GMR não muda | gravar sempre | campo opcional em parameters |
+| 2026-12-03 | Motor genérico `florid` (per notas contra uma) em vez de um módulo por espécie | 2ª e 3ª compartilham linha achatada, busca e quase todas as regras | duplicar a busca | regras por espécie via `per` |
+| 2026-12-03 | 3ª espécie na contramelodia = 4 semínimas por compasso (cantus = nota da melodia em cada tempo) | colcheias contra mínimas ficariam densas demais para uma voz de acompanhamento | 4 colcheias por mínima | mesmo andamento rítmico da 2ª; diferença está nas regras e no apoio por compasso |

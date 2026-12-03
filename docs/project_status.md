@@ -1,5 +1,19 @@
 # Status do projeto
 
+## 2026-12-03 — v0.16.0: contraponto de 3ª espécie
+- `pytest`: **213 passed**; `ruff`: limpo.
+- Estrito 4:1 acima e abaixo: 480/480 cantus válidos (8 modos × 30 seeds × 2 lados), usando
+  4768 passagens, 1557 bordaduras e 26 cambiatas; exemplos com passagem, bordadura e cambiata
+  conferidos à mão nos testes; Ré menor (`counterpoint_lab.py --seed 3 --length 8 --species 3`)
+  conferido à mão (Ré–Mi–Fá, Dó–Ré–Dó, Si♮–Dó#–Ré).
+- Compositor: 60 composições com contramelodia de 3ª espécie: satisfação 1,0, 0 violações,
+  0 paralelas com o baixo (1126 passagens, 567 bordaduras, 1 cambiata). O Crítico detecta uma
+  semínima corrompida.
+- Refatoração sem mudança de saída: a 2ª espécie produz exatamente os mesmos contrapontos
+  e impressões digitais de antes.
+- Limitações: cambiata quase não aparece no compositor (a melodia real muda dentro do compasso e
+  raramente deixa o padrão consonante); movimento contrário menor que na 1ª/2ª espécie (≈ 0,2);
+  dupla bordadura e 4ª/5ª espécies ainda não; não avaliado por ouvido.
 ## 2026-12-03 — v0.15.0: contraponto de 2ª espécie
 - `pytest`: **200 passed**; `ruff`: limpo.
 - Estrito: 2ª espécie acima e abaixo válida nos 350 casos do teste (7 modos × 25 seeds × 2 lados;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.0 — 2026-12-03
+- `engines/counterpoint/florid.py`: motor genérico de espécies medidas (`per` notas contra uma).
+  3ª espécie (4:1): dissonância fraca como passagem, bordadura ou cambiata (2º tempo, chegada
+  descendente, salto de 3ª para baixo, grau conjunto ascendente). `second.py` virou interface sobre
+  ele com saída idêntica à v0.15.0 (verificado em 60 contrapontos estritos e 24 composições).
+- Compositor: `counterpoint_species=3` (quatro semínimas por compasso contra a melodia real).
+- Crítico: verificação genérica e `weak_dissonances` (passagem/bordadura/cambiata) na 3ª espécie.
+- Parser 0.5.0: "contraponto de 3ª espécie" / "third species". `counterpoint_lab.py --species 3`.
+  213 testes.
 ## 0.15.0 — 2026-12-03
 - `engines/counterpoint/second.py`: contraponto de 2ª espécie (2:1) — verificador (tempo forte
   consonante, dissonância só como nota de passagem por grau conjunto na mesma direção, sem 5as/8as

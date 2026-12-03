@@ -1,4 +1,4 @@
-﻿"""Critico multicriterio v0.1: metricas objetivas calculadas da GMR.
+"""Critico multicriterio v0.1: metricas objetivas calculadas da GMR.
 
 Metricas descrevem propriedades; nao sao juizo estetico. Dissonancia/cromatismo nao penalizam.
 """
@@ -10,7 +10,7 @@ import math
 from collections import Counter
 
 from core.gmr.schema import GMR
-from engines.counterpoint import second as cpt2
+from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import species as cpt
 from scientific_core.geometry.tonal_geometry import voice_leading_distance
 from scientific_core.music_theory.scales import Scale
@@ -136,7 +136,8 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
 
     rep = g.constraints.get("counterpoint", {})
     species = rep.get("species", 1)
-    spacing = 2.0 / species
+    per = {1: 1, 2: 2, 3: 4}[species]
+    spacing = (4.0 if species == 3 else 2.0) / per
     bass = next((t.notes for t in g.tracks if t.role == "bass"), [])
     scale = Scale(g.key_tonic, g.scale)
     cps = sorted(track.notes, key=lambda n: n.start)
@@ -147,23 +148,29 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
             segs[-1].append(n)
         else:
             segs.append([n])
-    violations, consonant, total, contrary, moves, bass_par, passing = 0, 0, 0, 0, 0, 0, 0
+    violations, consonant, total, contrary, moves, bass_par = 0, 0, 0, 0, 0, 0
+    kinds = {"passing": 0, "neighbor": 0, "cambiata": 0}
     for seg in segs:
         cp = [int(n.pitch) for n in seg]
         line = [sounding(mel, n.start) for n in seg]
-        if species == 2:  # tempo fraco sobre pausa da melodia: vale a nota do tempo forte
-            line = [line[j - 1] if (j % 2 and line[j] is None) else line[j] for j in range(len(line))]
-        if any(x is None for x in line) or (species == 2 and len(cp) % 2 == 0):
+        if per > 1:  # tempo fraco sobre pausa da melodia: vale a nota do tempo forte
+            line = [line[j - j % per] if (j % per and line[j] is None) else line[j]
+                    for j in range(len(line))]
+        if any(x is None for x in line) or (per > 1 and len(cp) % per != 1):
             violations += 1
             continue
-        strong = list(range(0, len(cp), species))
-        if species == 2:
+        strong = list(range(0, len(cp), per))
+        if per > 1:
             pcs = [chord_at(n.start) for n in seg]
-            viol = cpt2.check_second_species(line[0::2], cp, scale, above=False, mode="free",
-                                             cf_weak=line[1::2], chord_pcs=pcs)
-            violations += len(viol)
-            passing += sum(cpt.harmonic_interval(line[j], cp[j]) not in cpt.CONSONANT
-                           for j in range(1, len(cp), 2))
+            cf = line[0::per]
+            sub = [line[i * per + 1:(i + 1) * per] for i in range(len(cf) - 1)]
+            violations += len(cpt_florid.check(cf, cp, scale, per, above=False, mode="free", sub=sub,
+                                               chord_pcs=pcs))
+            for j in range(1, len(cp) - 1):
+                if j % per and cpt.harmonic_interval(line[j], cp[j]) not in cpt.CONSONANT:
+                    d0, d1 = cp[j] - cp[j - 1], cp[j + 1] - cp[j]
+                    kinds["passing" if d0 * d1 > 0 and abs(d1) <= 2 else
+                          "neighbor" if abs(d1) <= 2 else "cambiata"] += 1
         else:
             violations += len(cpt.check_pair(line, cp, scale, above=False, mode="free"))
         for k, i in enumerate(strong):
@@ -185,7 +192,9 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
             "parallel_perfects_with_bass": bass_par,
             "all_segments_solved": rep.get("segments", 0) == rep.get("solved", 0)}
     if species != 1:  # campos extras so na 2a especie (metricas da 1a ficam identicas)
-        out.update(species=species, passing_tones=passing)
+        out.update(species=species, passing_tones=kinds["passing"])
+        if species == 3:
+            out["weak_dissonances"] = kinds
     return out
 
 
