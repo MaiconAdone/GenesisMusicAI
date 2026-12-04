@@ -125,7 +125,7 @@ def test_species_two_keeps_other_layers_and_ids():
 
 def test_invalid_species_rejected():
     with pytest.raises(ValueError):
-        compose(CompositionParams(counterpoint=True, counterpoint_species=5))
+        compose(CompositionParams(counterpoint=True, counterpoint_species=6))
 
 
 def test_parser_second_species():

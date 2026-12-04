@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from engines.composer.composer import CompositionParams, InstrumentSpec, SectionSpec
 
-PARSER_VERSION = "0.6.0"
+PARSER_VERSION = "0.7.0"
 
 _NOTE_PT = {"do": "C", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
 _ACC = {"sustenido": "#", "#": "#", "sharp": "#", "-sharp": "#",
@@ -208,13 +208,14 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
         rec["plr_reharmonization"] = True
     if re.search(r"sem reharmoniz", t):
         p.plr_reharm_prob = 0.0
+    florid = re.search(r"contraponto florido|florid counterpoint", t) is not None
     if re.search(r"contrapont|contramelodi|counterpoint|countermelody|contracanto", t) and \
             not re.search(r"sem (contrapont|contramelodi)", t):
         p.counterpoint = True
         rec["counterpoint"] = True
     for sp, pat in ((2, r"2a?|2nd|segunda|second"), (3, r"3a?|3rd|terceira|third"),
-                    (4, r"4a?|4th|quarta|fourth")):
-        if re.search(rf"\b({pat})\s+(especie|species)\b", t) and p.counterpoint:
+                    (4, r"4a?|4th|quarta|fourth"), (5, r"5a?|5th|quinta|fifth")):
+        if (re.search(rf"\b({pat})\s+(especie|species)\b", t) or (sp == 5 and florid)) and p.counterpoint:
             p.counterpoint_species = sp
             rec["counterpoint_species"] = sp
     for feat, label in ((r"\bletra|lyrics|\bvoz\b|cantad", "voz/letra"),

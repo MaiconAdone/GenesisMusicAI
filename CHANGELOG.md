@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.18.0 — 2026-12-04
+- `engines/counterpoint/fifth.py`: contraponto de 5ª espécie (florido). Grade em colcheias; ritmo e
+  alturas escolhidos juntos por uma busca em feixe sincronizada por posição. Mínimas, semínimas,
+  pares de colcheias (no 2º/4º tempo, sempre por grau conjunto) e síncopas do tempo 3 com retardo
+  (acima 7-6, 4-3, 9-8; abaixo 2-3). Dissonância só em semínima/colcheia de passagem ou bordadura.
+  Nota sustentada consonante em cada tempo em que soa, salvo o retardo.
+- Compositor: `counterpoint_species=5` (compasso inteiro por nota do cantus, como na 3ª). A nota
+  final do segmento fica consonante com a melodia durante o compasso; quando não há altura possível,
+  ela é encurtada até antes da primeira dissonância (`shortened_finals` no relatório).
+- Crítico: verificação da 5ª espécie, `rhythm` (mínimas, semínimas, colcheias, síncopas),
+  `suspensions` e `weak_dissonances`. Verificador independente estendido à 5ª espécie.
+- Parser 0.7.0: "contraponto de 5ª espécie", "fifth species", "contraponto florido".
+  `counterpoint_lab.py --species 5`. 248 testes.
 ## 0.17.1 — 2026-12-04 (correções da auditoria)
 - Contramelodia avaliava a nota errada da melodia: `sounding()` pegava a primeira nota que cobria o
   instante e, por causa da folga do legato, devolvia a nota anterior em 68 % dos ataques. Novo

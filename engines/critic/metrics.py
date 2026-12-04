@@ -11,6 +11,7 @@ from collections import Counter
 
 from core.gmr.schema import GMR
 from core.gmr.timeline import sounding_pitch
+from engines.counterpoint import fifth as cpt5
 from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import fourth as cpt4
 from engines.counterpoint import species as cpt
@@ -123,7 +124,7 @@ def evaluate(g: GMR) -> dict:
 
 
 def _counterpoint_metrics(g: GMR, mel) -> dict | None:
-    """Reverifica a contramelodia contra a melodia que soa em cada posicao (regras da 1a a 4a especie,
+    """Reverifica a contramelodia contra a melodia que soa em cada posicao (regras da 1a a 5a especie,
     modo free) e mede movimento contrario e paralelas perfeitas com o baixo (informativo).
     `consonance_ratio` e `contrary_motion_ratio` consideram os tempos fortes (na 4a especie, os
     ataques: o tempo forte ligado pode ser um retardo dissonante)."""
@@ -139,8 +140,8 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
 
     rep = g.constraints.get("counterpoint", {})
     species = rep.get("species", 1)
-    per = {1: 1, 2: 2, 3: 4, 4: 2}[species]
-    spacing = (4.0 if species == 3 else 2.0) / per
+    per = {1: 1, 2: 2, 3: 4, 4: 2, 5: 8}[species]
+    spacing = (4.0 if species in (3, 5) else 2.0) / per
     bass = next((t.notes for t in g.tracks if t.role == "bass"), [])
     scale = Scale(g.key_tonic, g.scale)
     cps = sorted(track.notes, key=lambda n: n.start)
@@ -149,6 +150,8 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
     for n in cps:
         # 4a especie: notas ligadas duram 2 posicoes; o proximo ataque vem ao fim da nota nominal
         gap = round(segs[-1][-1].duration / 0.95) * spacing if (segs and species == 4) else spacing
+        if segs and species == 5:  # 5a especie: proxima nota comeca no fim nominal da anterior
+            gap = segs[-1][-1].duration / 0.95
         if segs and abs(n.start - segs[-1][-1].start - gap) < 1e-6 and n.start not in starts:
             segs[-1].append(n)
         else:
@@ -161,43 +164,74 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
         if abs(last.start + last.duration / 0.95 - first.start) < 1e-6:
             pre = (sounding(bass, first.start - 0.25), sounding(bass, first.start))
             violations += not cpt.continues_from((int(last.pitch), None), int(first.pitch), [[pre]])
+    rhythm = {"halves": 0, "quarters": 0, "eighths": 0, "ties": 0}
     for seg in segs:
-        if species == 4:  # grade de posicoes (uma por tempo) com a nota que soa em cada uma
+        if species == 5:  # grade de colcheias; regras e ritmo verificados por `fifth.check`
+            s0 = seg[0].start
+            notes5 = [(round((n.start - s0) / 0.5), round(n.duration / 0.95 / 0.5), int(n.pitch))
+                      for n in seg]
+            last = notes5[-1][0]
+            cf = [sounding(mel, s0 + 4.0 * i) for i in range(last // cpt5.PER + 1)]
+            if last % cpt5.PER or len(cf) < 2 or any(x is None for x in cf):
+                violations += 1
+                continue
+            sub = [[m if (w := sounding(mel, s0 + 4.0 * i + k)) is None else w for k in (1.0, 2.0, 3.0)]
+                   for i, m in enumerate(cf[:-1])]
+            grid = cpt5.flatten(cf, sub)
+            pcs = [chord_at(s0 + 0.5 * j) for j in range(len(grid))]
+            fin = seg[-1]  # a final pode ter sido encurtada: vale a melodia enquanto ela soa
+            tail = [w for k in (1.0, 2.0, 3.0) if k < fin.duration / 0.95 - 1e-6
+                    and (w := sounding(mel, fin.start + k)) is not None]
+            violations += len(cpt5.check(cf, notes5, scale, above=False, mode="free", sub=sub,
+                                         chord_pcs=pcs, tail=tail))
+            n_susp += cpt5.suspensions(grid, notes5, False, pcs)
+            for k, v in cpt5.rhythm_profile(notes5).items():
+                rhythm[k] += v
+            times = [n.start for n in seg]
+            cp = [int(n.pitch) for n in seg]
+            line = [grid[pos] for pos, _, _ in notes5]
+            strong = [i for i, (pos, _, _) in enumerate(notes5) if pos % cpt5.PER == 0]
+            for i in range(1, len(cp) - 1):
+                if notes5[i][0] % cpt5.PER and cpt.harmonic_interval(line[i], cp[i]) not in cpt.CONSONANT:
+                    d0, d1 = cp[i] - cp[i - 1], cp[i + 1] - cp[i]
+                    kinds["passing" if d0 * d1 > 0 else "neighbor"] += 1
+        elif species == 4:  # grade de posicoes (uma por tempo) com a nota que soa em cada uma
             t_end = seg[-1].start
             times = [seg[0].start + k * spacing for k in range(round((t_end - seg[0].start) / spacing) + 1)]
             cp = [next(int(n.pitch) for n in reversed(seg) if n.start <= t + 1e-9) for t in times]
         else:
             times = [n.start for n in seg]
             cp = [int(n.pitch) for n in seg]
-        line = [sounding(mel, t) for t in times]
-        if per > 1:  # tempo fraco sobre pausa da melodia: vale a nota do tempo forte
-            line = [line[j - j % per] if (j % per and line[j] is None) else line[j]
-                    for j in range(len(line))]
-        if any(x is None for x in line) or (per > 1 and len(cp) % per != 1):
-            violations += 1
-            continue
-        strong = list(range(0, len(cp), per))
-        if species == 4:  # consonancia/movimento medidos nos ataques (o forte ligado pode ser retardo)
-            strong = [j for j in range(len(cp)) if not cpt4.is_tied(cp, j, len(cp))]
-            pcs = [chord_at(t) for t in times]
-            violations += len(cpt4.check(line[0::2], cp, scale, above=False, mode="free",
-                                         cf_weak=line[1::2], chord_pcs=pcs))
-            n_susp += cpt4.suspensions(line[0::2], cp, above=False, cf_weak=line[1::2], chord_pcs=pcs)
-            n_tied += sum(cpt4.is_tied(cp, j, len(cp)) for j in range(2, len(cp) - 1, 2))
-            n_slots += max(0, (len(cp) - 1) // 2 - 1)
-        elif per > 1:
-            pcs = [chord_at(t) for t in times]
-            cf = line[0::per]
-            sub = [line[i * per + 1:(i + 1) * per] for i in range(len(cf) - 1)]
-            violations += len(cpt_florid.check(cf, cp, scale, per, above=False, mode="free", sub=sub,
-                                               chord_pcs=pcs))
-            for j in range(1, len(cp) - 1):
-                if j % per and cpt.harmonic_interval(line[j], cp[j]) not in cpt.CONSONANT:
-                    d0, d1 = cp[j] - cp[j - 1], cp[j + 1] - cp[j]
-                    kinds["passing" if d0 * d1 > 0 and abs(d1) <= 2 else
-                          "neighbor" if abs(d1) <= 2 else "cambiata"] += 1
-        else:
-            violations += len(cpt.check_pair(line, cp, scale, above=False, mode="free"))
+        if species != 5:
+            line = [sounding(mel, t) for t in times]
+            if per > 1:  # tempo fraco sobre pausa da melodia: vale a nota do tempo forte
+                line = [line[j - j % per] if (j % per and line[j] is None) else line[j]
+                        for j in range(len(line))]
+            if any(x is None for x in line) or (per > 1 and len(cp) % per != 1):
+                violations += 1
+                continue
+            strong = list(range(0, len(cp), per))
+            if species == 4:  # consonancia/movimento medidos nos ataques (o forte ligado pode ser retardo)
+                strong = [j for j in range(len(cp)) if not cpt4.is_tied(cp, j, len(cp))]
+                pcs = [chord_at(t) for t in times]
+                violations += len(cpt4.check(line[0::2], cp, scale, above=False, mode="free",
+                                             cf_weak=line[1::2], chord_pcs=pcs))
+                n_susp += cpt4.suspensions(line[0::2], cp, above=False, cf_weak=line[1::2], chord_pcs=pcs)
+                n_tied += sum(cpt4.is_tied(cp, j, len(cp)) for j in range(2, len(cp) - 1, 2))
+                n_slots += max(0, (len(cp) - 1) // 2 - 1)
+            elif per > 1:
+                pcs = [chord_at(t) for t in times]
+                cf = line[0::per]
+                sub = [line[i * per + 1:(i + 1) * per] for i in range(len(cf) - 1)]
+                violations += len(cpt_florid.check(cf, cp, scale, per, above=False, mode="free", sub=sub,
+                                                   chord_pcs=pcs))
+                for j in range(1, len(cp) - 1):
+                    if j % per and cpt.harmonic_interval(line[j], cp[j]) not in cpt.CONSONANT:
+                        d0, d1 = cp[j] - cp[j - 1], cp[j + 1] - cp[j]
+                        kinds["passing" if d0 * d1 > 0 and abs(d1) <= 2 else
+                              "neighbor" if abs(d1) <= 2 else "cambiata"] += 1
+            else:
+                violations += len(cpt.check_pair(line, cp, scale, above=False, mode="free"))
         for k, i in enumerate(strong):
             total += 1
             consonant += cpt.harmonic_interval(line[i], cp[i]) in cpt.CONSONANT
@@ -224,6 +258,9 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
         if species == 4:
             del out["passing_tones"]
             out.update(suspensions=n_susp, tie_ratio=round(n_tied / max(1, n_slots), 4))
+        if species == 5:
+            out.update(weak_dissonances={"passing": kinds["passing"], "neighbor": kinds["neighbor"]},
+                       suspensions=n_susp, rhythm=rhythm)
     return out
 
 

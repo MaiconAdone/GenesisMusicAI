@@ -36,7 +36,7 @@ def _violations(g, species):
     tr = {t.role: t for t in g.tracks}
     mel, bass = tr["melody"].notes, tr["bass"].notes
     cps = sorted(tr["counterpoint"].notes, key=lambda n: n.start)
-    step = 4.0 if species == 3 else 2.0
+    step = 4.0 if species in (3, 5) else 2.0
     errs = []
 
     def contiguous(a, b):
@@ -65,7 +65,7 @@ def _violations(g, species):
                     errs.append(("paralela_com_baixo", n.start))
         if (m - n.pitch) % 12 in CONS:
             continue
-        if strong or species in (1, 4):
+        if strong or species in (1, 4) or (species == 5 and _end(n) - n.start > 1 + EPS):
             errs.append(("ataque_dissonante", n.start, species))
             continue
         if prev is None or nxt is None:
@@ -73,10 +73,12 @@ def _violations(g, species):
             continue
         d0, d1 = n.pitch - prev.pitch, nxt.pitch - n.pitch
         passing = 1 <= abs(d0) <= 2 and 1 <= abs(d1) <= 2 and d0 * d1 > 0
-        neighbor = species == 3 and 1 <= abs(d0) <= 2 and nxt.pitch == prev.pitch
+        neighbor = species in (3, 5) and 1 <= abs(d0) <= 2 and nxt.pitch == prev.pitch
         cambiata = species == 3 and d0 in (-1, -2) and d1 in (-3, -4)
         if not (passing or neighbor or cambiata):
             errs.append(("dissonancia_mal_tratada", n.start, d0, d1))
+    if species == 5:
+        errs += _fifth_extra(mel, cps, contiguous)
     if species == 4:  # nota que atravessa um tempo forte (ligadura): consonante ou retardo 2-3
         for i, n in enumerate(cps):
             t = (int(n.start / step) + 1) * step
@@ -94,7 +96,32 @@ def _violations(g, species):
     return errs, len(cps)
 
 
-@pytest.mark.parametrize("species", [1, 2, 3, 4])
+def _fifth_extra(mel, cps, contiguous):
+    """5a especie: colcheias por grau conjunto; nota sustentada consonante em cada tempo em que soa,
+    salvo retardo 2-3 depois da barra, resolvido por grau descendente numa consonancia."""
+    errs = []
+    for i, n in enumerate(cps):
+        prev = cps[i - 1] if i and contiguous(cps[i - 1], n) else None
+        nxt = cps[i + 1] if i + 1 < len(cps) and contiguous(n, cps[i + 1]) else None
+        if abs(_end(n) - n.start - 0.5) < EPS:
+            for o in (prev, nxt):
+                if o is not None and not 1 <= abs(o.pitch - n.pitch) <= 2:
+                    errs.append(("colcheia_sem_grau_conjunto", n.start))
+        t = int(n.start) + 1.0
+        while t < _end(n) - EPS:
+            m = _sounding(mel, t)
+            iv = None if m is None else (m - n.pitch) % 12
+            if iv is not None and iv not in CONS:
+                crossed = int(n.start / 4.0) < int(t / 4.0 + EPS)  # passou por uma barra
+                ok = (crossed and iv in (1, 2) and nxt is not None and n.pitch - nxt.pitch in (1, 2)
+                      and (_sounding(mel, nxt.start) - nxt.pitch) % 12 in CONS)
+                if not ok:
+                    errs.append(("sustentada_dissonante", t, iv))
+            t += 1.0
+    return errs
+
+
+@pytest.mark.parametrize("species", [1, 2, 3, 4, 5])
 def test_countermelody_passes_independent_rules(species):
     total = 0
     for key, scale, mod in (("D", "minor", ("F", "major")), ("C", "major", None),

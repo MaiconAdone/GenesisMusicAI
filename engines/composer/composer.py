@@ -16,6 +16,7 @@ from pathlib import Path
 
 from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
 from core.gmr.timeline import sounding_pitch
+from engines.counterpoint import fifth as cpt5
 from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import fourth as cpt4
 from engines.counterpoint import second as cpt2
@@ -184,8 +185,8 @@ def compose(p: CompositionParams) -> GMR:
 
     if p.rhythm_model not in ("cells", "neural"):
         raise ValueError(f"rhythm_model desconhecido: {p.rhythm_model!r}")
-    if p.counterpoint_species not in (1, 2, 3, 4):
-        raise ValueError(f"counterpoint_species deve ser 1 a 4: {p.counterpoint_species!r}")
+    if p.counterpoint_species not in (1, 2, 3, 4, 5):
+        raise ValueError(f"counterpoint_species deve ser 1 a 5: {p.counterpoint_species!r}")
     cells = _neural_cells(p) if p.rhythm_model == "neural" else (None, None)
     base_motif = mel.generate_motif(rng, bpb, cells[0])
     secondary_motif = mel.generate_motif(rng, bpb, cells[1])
@@ -331,7 +332,9 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
     """Contramelodia abaixo da melodia: 1a especie (uma minima a cada 2 tempos), 2a especie
     (duas seminimas por ponto de 2 tempos; dissonancia fraca so como passagem) ou 3a especie
     (quatro seminimas por compasso; passagem, bordadura e cambiata) ou 4a especie (sincopas: ataque
-    no tempo fraco ligado ao forte seguinte; dissonancia so como retardo resolvido por grau abaixo).
+    no tempo fraco ligado ao forte seguinte; dissonancia so como retardo resolvido por grau abaixo) ou
+    5a especie (florido: minimas, seminimas, pares de colcheias e sincopas; final encurtada se a
+    melodia ficar dissonante com ela).
 
     O 'cantus' e a nota da melodia que soa em cada ponto (nas especies 2 e 3, tambem nos tempos
     fracos);
@@ -342,11 +345,11 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
     rng = random.Random(p.seed + 7919)
     low, high = p.counterpoint_range
     species = p.counterpoint_species
-    per = {1: 1, 2: 2, 3: 4, 4: 2}[species]
-    step = 4.0 if species == 3 else 2.0
+    per = {1: 1, 2: 2, 3: 4, 4: 2, 5: 8}[species]
+    step = 4.0 if species in (3, 5) else 2.0
     out: list[Note] = []
     engine = {1: cpt.ENGINE_VERSION, 2: cpt2.ENGINE_VERSION, 3: cpt_florid.ENGINE_VERSION,
-              4: cpt4.ENGINE_VERSION}[species]
+              4: cpt4.ENGINE_VERSION, 5: cpt5.ENGINE_VERSION}[species]
     report = {"segments": 0, "solved": 0, "points": 0, "engine": engine}
     if species != 1:  # chave ausente = 1a especie (mantem identicos os relatorios antigos)
         report["species"] = species
@@ -373,7 +376,10 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
                 prev = None
                 if out and abs(out[-1].start + out[-1].duration / 0.95 - seg[0][0]) < 1e-6:
                     prev = (int(out[-1].pitch), None)  # baixo anterior: 1o par da linha do baixo
-                if per > 1:
+                if species == 5:
+                    out += _solve_segment_fifth(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high,
+                                                s.tension, report, sounding, bass, prev=prev)
+                elif per > 1:
                     out += _solve_segment_florid(seg, per, step, scale_at(seg[0][0]), chord_pcs, rng,
                                                  low, high, s.tension, report, sounding, bass,
                                                  syncopated=species == 4, prev=prev)
@@ -467,6 +473,60 @@ def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tens
         return notes
     return [_note(m, t, d * 0.95, vel - (6 if i % per else 0))
             for i, (t, m, d) in enumerate(zip(times, cp, durs))]
+
+
+def _solve_segment_fifth(seg, scale, chord_pcs, rng, low, high, tension, report, sounding, bass,
+                         prev=None) -> list[Note]:
+    """5a especie: grade de colcheias por compasso (cantus = melodia no tempo 1; voz dada nos tempos
+    2-4 = nota da melodia que soa ali); ritmo e alturas escolhidos juntos pela busca."""
+    if len(seg) < 2:
+        return []
+    report["segments"] += 1
+    cf = [m for _, m in seg]
+    t0 = seg[0][0]
+    sub = [[m if (w := sounding(t + k)) is None else w for k in (1.0, 2.0, 3.0)] for t, m in seg[:-1]]
+    line = cpt5.flatten(cf, sub)
+    tail = [w for k in (1.0, 2.0, 3.0) if (w := sounding(seg[-1][0] + k)) is not None]
+    times = [t0 + j * 0.5 for j in range(len(line))]
+    pcs = [chord_pcs(t) for t in times]
+    bass_line = [(sounding(t - 0.25, bass), sounding(t, bass)) for t in times]
+    hi_lim = min(high, min(line) - 3)
+    lo_lim = max(low, max(line) - 24)
+    if hi_lim - lo_lim < 7:
+        lo_lim = hi_lim - 7
+    cp = None
+    # 1o: final consonante com a melodia durante o compasso inteiro; senao, final encurtada ate antes
+    # da primeira dissonancia (nunca nota sustentada dissonante)
+    tail_ok = any(all(w >= m and cpt.harmonic_interval(w, m) in cpt.CONSONANT for w in [cf[-1], *tail])
+                  for m in range(lo_lim - 7, hi_lim + 1))
+    for use_tail, beam, widen in ((True, 24, 0), (True, 96, 0), (False, 24, 0), (False, 96, 0),
+                                  (False, 400, 7)):
+        if use_tail and not tail_ok:
+            continue
+        cp = cpt5.beam_search(cf, scale, rng, above=False, mode="free", low=lo_lim - widen, high=hi_lim,
+                              sub=sub, chord_pcs=pcs, beam=beam, avoid_parallels_with=[bass_line],
+                              prev=prev, tail=tail if use_tail else None)
+        if cp is not None:
+            break
+    if cp is None:
+        return []
+    final_beats = 1
+    for k in (1.0, 2.0, 3.0):
+        w = sounding(seg[-1][0] + k)
+        if w is not None and (w < cp[-1][2] or cpt.harmonic_interval(w, cp[-1][2]) not in cpt.CONSONANT):
+            break
+        final_beats += 1
+    report["shortened_finals"] = report.get("shortened_finals", 0) + (final_beats < 4)
+    report["solved"] += 1
+    report["points"] += len(cp)
+    report["suspensions"] = report.get("suspensions", 0) + cpt5.suspensions(line, cp, False, pcs)
+    rhythm = report.setdefault("rhythm", {"halves": 0, "quarters": 0, "eighths": 0, "ties": 0})
+    for k, v in cpt5.rhythm_profile(cp).items():
+        rhythm[k] += v
+    vel = int(50 + 40 * tension)
+    last = len(line) - 1
+    return [_note(m, t0 + pos * 0.5, (final_beats if pos == last else d * 0.5) * 0.95,
+                  vel - (0 if pos % cpt5.PER == 0 else 6)) for pos, d, m in cp]
 
 
 def _add_region(regions: list[KeyRegion], start: int, bars: int, s: Scale, kind: str | None) -> None:

@@ -115,4 +115,4 @@ def test_species_four_ids_and_parser():
     assert r.params.counterpoint and r.params.counterpoint_species == 4 and r.unsupported == []
     assert parse("fourth species countermelody").params.counterpoint_species == 4
     with pytest.raises(ValueError):
-        compose(CompositionParams(counterpoint=True, counterpoint_species=5))
+        compose(CompositionParams(counterpoint=True, counterpoint_species=6))

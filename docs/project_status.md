@@ -1,5 +1,25 @@
 # Status do projeto
 
+## 2026-12-04 — v0.18.0: contraponto de 5ª espécie
+- `pytest`: **248 passed**; `ruff`: limpo.
+- Estrito: 480/480 cantus válidos (8 modos × 30 seeds × 2 lados), ~0,2 s por contraponto;
+  2696 mínimas, 3563 semínimas, 1698 colcheias, 1853 síncopas, 1196 retardos. Cada contraponto do
+  teste usa pelo menos 3 valores rítmicos. Exemplo de Ré menor (`counterpoint_lab.py --seed 3
+  --length 8 --species 5`) conferido à mão: 7-6 acima (Lá#4 sobre Dó4 → Lá4) e 9-10 abaixo (Lá#2
+  sob Dó4 → Lá2), passagem Ré5–Dó5–Lá#4.
+- Compositor: 40 composições (4 tonalidades/modos × 10 seeds): 0 violações no Crítico, 0 segmentos
+  sem solução, 0 paralelas com o baixo, 0 erros no verificador independente; 681 mínimas, 1082
+  semínimas, 528 colcheias, 243 síncopas, 113 retardos, 360 passagens e 209 bordaduras; movimento
+  contrário médio 0,49; ~0,22 s por composição. 77 de 200 finais de segmento foram encurtadas (a
+  melodia continua por baixo e nenhuma altura é consonante com todas as notas).
+- Achado ao verificar notas sustentadas: nas espécies 1–4 as regras clássicas olham só os ataques
+  (o cantus clássico não se move dentro da nota), mas a melodia real se move. Pontos de tempo em
+  que a nota sustentada da contramelodia fica dissonante com a melodia (40 composições por
+  espécie; na 4ª inclui retardos legítimos): 1ª 774/2240, 2ª 57/200 (só finais de segmento), 3ª
+  173/600, 4ª 273/1520. Na 5ª a regra cobre esses pontos (só retardos restam). Item 19 do roadmap.
+- Limitações: sem cambiata, sem resolução ornamentada do retardo, sem pausa inicial; colcheias só
+  em pares; a voz dada é lida por semínima (notas da melodia entre tempos não entram nas regras);
+  não avaliado por ouvido.
 ## 2026-12-04 — v0.17.1: auditoria e correções
 - `pytest`: **233 passed**; `ruff`: limpo.
 - Auditoria de tudo até a v0.17.0. Conferido sem problema: nada indevido no Git, determinismo com
