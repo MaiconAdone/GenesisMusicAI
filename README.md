@@ -1,6 +1,6 @@
 # Genesis Music AI
 
-IA musical neuro-simbólica local. Estado atual: **v0.16.0** — núcleo científico (Fase 1),
+IA musical neuro-simbólica local. Estado atual: **v0.17.0** — núcleo científico (Fase 1),
 compositor algorítmico determinístico (modulação, P/L/R, contramelodia), MusicXML/FLAC/MP3 e
 memória SQLite com avaliação humana. PyTorch CUDA (opcional, `setup.ps1 -Gpu`); primeiro modelo neural:
 Genesis Rhythm v2 (Transformer condicionado em métrica e harmonia; `--rhythm-model neural`).
@@ -43,7 +43,7 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/melody` | motivos, sequência, inversão, retrógrado, aumentação, variação rítmica, realização |
 | `engines/tonal_navigation` | distância tonal, acordes-pivô, plano de modulação (pivô/direta) |
 | `engines/transformation` | reharmonização neo-riemanniana P/L/R; reparo local de saltos (`repair.py`) |
-| `engines/counterpoint` | 1ª–3ª espécies (`florid.py`: passagem, bordadura, cambiata): verificador de regras, cantus firmus, beam search (`scripts/counterpoint_lab.py [--species 2|3]`); contramelodia com "contraponto de 2ª/3ª espécie" no pedido |
+| `engines/counterpoint` | 1ª–4ª espécies (`florid.py`: passagem, bordadura, cambiata; `fourth.py`: síncopas e retardos): verificador de regras, cantus firmus, beam search (`scripts/counterpoint_lab.py [--species 2|3|4]`); contramelodia com "contraponto de 2ª/3ª/4ª espécie" no pedido |
 | `engines/composer` | forma com curva de tensão, 4 faixas (melodia, cordas, baixo, bateria) |
 | `engines/synthesis` | síntese própria NumPy; exportação MIDI (mido), WAV/FLAC/MP3/OGG (soundfile), stems e JSON |
 | `engines/notation` | MusicXML 4.0 próprio com grafia enarmônica pelo acorde e leitor de validação |

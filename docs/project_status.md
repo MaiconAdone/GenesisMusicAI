@@ -1,5 +1,19 @@
 # Status do projeto
 
+## 2026-12-04 — v0.17.0: contraponto de 4ª espécie
+- `pytest`: **226 passed**; `ruff`: limpo.
+- Estrito: 480/480 cantus válidos (8 modos × 30 seeds × 2 lados), 85 % das síncopas ligadas,
+  1953 retardos. Sem a quebra de síncopa, 72 casos eram insolúveis (ex.: abaixo de Fá–Ré–Dó, o
+  retardo 2-3 exigiria Dó preparado sob Fá, uma 4ª); sem a cadência frígia, nenhum caso frígio
+  passava. Exemplo de Ré menor (`counterpoint_lab.py --seed 3 --length 8 --species 4`) conferido
+  à mão: 7-6, 4-3 e 9-8 acima; 2-3 abaixo.
+- Compositor: 60 composições com contramelodia de 4ª espécie: satisfação 1,0, 0 violações, 0
+  paralelas com o baixo, 599 retardos, taxa de ligadura média 0,65 (mín. 0,46). O Crítico detecta
+  uma nota ligada corrompida.
+- Saída da 2ª e 3ª espécies idêntica à v0.16.0 após a refatoração (40 contrapontos estritos e
+  30 composições comparados).
+- Limitações: começa com ataque no tempo forte (sem a pausa inicial clássica); a síncopa
+  quebrada é tolerada (até metade no estrito); 4-5 abaixo não é aceito; não avaliado por ouvido.
 ## 2026-12-03 — v0.16.0: contraponto de 3ª espécie
 - `pytest`: **213 passed**; `ruff`: limpo.
 - Estrito 4:1 acima e abaixo: 480/480 cantus válidos (8 modos × 30 seeds × 2 lados), usando

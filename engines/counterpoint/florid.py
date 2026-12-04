@@ -180,10 +180,18 @@ def beam_search(cf: list[int], scale: Scale, rng: random.Random, per: int, above
                 mode: str = "strict", low: int | None = None, high: int | None = None,
                 sub: list[list[int]] | None = None, chord_pcs: list[tuple[int, ...]] | None = None,
                 beam: int = 24,
-                avoid_parallels_with: list[list[int | None]] | None = None) -> list[int] | None:
+                avoid_parallels_with: list[list[int | None]] | None = None,
+                checker=None, coster=None) -> list[int] | None:
     """Busca em feixe nota a nota sobre a linha achatada; desempate aleatorio por seed.
 
-    `chord_pcs` e `avoid_parallels_with` sao indexados pela linha achatada."""
+    `chord_pcs` e `avoid_parallels_with` sao indexados pela linha achatada. `checker(line, cp, j)`
+    e `coster(line, cp, j, center)` substituem as regras/custo padrao (ex.: 4a especie)."""
+    if checker is None:
+        def checker(line_, cp_, j_):
+            return violations_at(line_, cp_, j_, scale, per, above, mode, chord_pcs)
+    if coster is None:
+        def coster(line_, cp_, j_, center_):
+            return _cost(line_, cp_, j_, per, above, center_, chord_pcs)
     line = flatten(cf, per, sub)
     total = len(line)
     if chord_pcs is not None and len(chord_pcs) != total:
@@ -209,12 +217,11 @@ def beam_search(cf: list[int], scale: Scale, rng: random.Random, per: int, above
         for cost, seq in states:
             for m in cands:
                 trial = seq + [m]
-                if violations_at(line, trial, j, scale, per, above, mode, chord_pcs):
+                if checker(line, trial, j):
                     continue
                 if j and avoid_parallels_with and _parallel_with_others(trial, j, avoid_parallels_with):
                     continue
-                nxt.append((cost + _cost(line, trial, j, per, above, center, chord_pcs),
-                            rng.random(), trial))
+                nxt.append((cost + coster(line, trial, j, center), rng.random(), trial))
         if not nxt:
             return None
         nxt.sort(key=lambda x: (x[0], x[1]))

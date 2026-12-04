@@ -4,7 +4,7 @@
 |---|---|
 | 0 — Diagnóstico e infraestrutura | **Parcial**: diagnóstico, venv, caches, Git, scripts. PyTorch CUDA instalado (v0.7.0); FFmpeg dispensado (soundfile) |
 | 1 — Scientific Core | **Concluída v0.1** (PCs, intervalos, frequências, escalas, acordes, geometria, simetrias, quintas, trítono, Fourier, Lissajous, euclidianos; testada). Wavelets pendentes |
-| 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Contraponto de 1ª–3ª espécies, P/L/R, MusicXML feitos; faltam 4ª–5ª espécies e arranjo |
+| 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Contraponto de 1ª–4ª espécies, P/L/R, MusicXML feitos; faltam 5ª espécie e arranjo |
 | 3 — Probabilística | **Baseline v0.8**: Markov aprendido do POP909 (harmonia integrada; melodia avaliada) |
 | 4 — Modelos neurais | **Em andamento**: Genesis Rhythm v2 condicionado, integrado ao compositor (opcional) |
 | 5 — Genesis Brain | **Iniciada v0.1**: máquina de estados, Crítico/Recursos/Memória como agentes-ferramenta; sem LangGraph |
@@ -41,4 +41,6 @@
 15. ~~Contraponto de 2ª espécie (2:1) na contramelodia (Fase 2, pendente desde o item 4).~~ feito
     (v0.15.0).
 16. ~~Contraponto de 3ª espécie (4:1, bordaduras e cambiata) na contramelodia.~~ feito (v0.16.0).
-17. Contraponto de 4ª espécie (síncopas: preparação, suspensão e resolução descendente) na contramelodia.
+17. ~~Contraponto de 4ª espécie (síncopas: preparação, suspensão e resolução descendente) na contramelodia.~~
+    feito (v0.17.0).
+18. Contraponto de 5ª espécie (florido: mistura das espécies 1–4 com colcheias) na contramelodia.

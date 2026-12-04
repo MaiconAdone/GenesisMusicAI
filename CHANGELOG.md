@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0 — 2026-12-04
+- `engines/counterpoint/fourth.py`: contraponto de 4ª espécie (síncopas). Ataque no tempo fraco
+  ligado ao forte; dissonância só como retardo (acima 7-6, 4-3, 9-8; abaixo 2-3) resolvido por grau
+  descendente; sem 5as/8as entre ataques fracos ou tempos fortes consecutivos; cadência frígia
+  (subtônica quando o cantus chega à tônica por semitom); síncopa quebrada tolerada com custo alto
+  (no estrito, no máximo metade).
+- `florid.beam_search` aceita regras/custo plugáveis (saída da 2ª/3ª espécie idêntica, verificada).
+- Compositor: `counterpoint_species=4`, com as ligaduras gravadas como uma nota só; Crítico
+  reconstrói a grade e informa `suspensions` e `tie_ratio`.
+- Parser 0.6.0: "contraponto de 4ª espécie" / "fourth species". `counterpoint_lab.py --species 4`
+  (MIDI com ligaduras). 226 testes.
 ## 0.16.0 — 2026-12-03
 - `engines/counterpoint/florid.py`: motor genérico de espécies medidas (`per` notas contra uma).
   3ª espécie (4:1): dissonância fraca como passagem, bordadura ou cambiata (2º tempo, chegada

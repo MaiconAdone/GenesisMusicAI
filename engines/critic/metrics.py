@@ -11,6 +11,7 @@ from collections import Counter
 
 from core.gmr.schema import GMR
 from engines.counterpoint import florid as cpt_florid
+from engines.counterpoint import fourth as cpt4
 from engines.counterpoint import species as cpt
 from scientific_core.geometry.tonal_geometry import voice_leading_distance
 from scientific_core.music_theory.scales import Scale
@@ -121,9 +122,10 @@ def evaluate(g: GMR) -> dict:
 
 
 def _counterpoint_metrics(g: GMR, mel) -> dict | None:
-    """Reverifica a contramelodia contra a melodia que soa em cada ataque (regras da 1a ou 2a especie,
+    """Reverifica a contramelodia contra a melodia que soa em cada posicao (regras da 1a a 4a especie,
     modo free) e mede movimento contrario e paralelas perfeitas com o baixo (informativo).
-    `consonance_ratio` e `contrary_motion_ratio` consideram so os tempos fortes."""
+    `consonance_ratio` e `contrary_motion_ratio` consideram os tempos fortes (na 4a especie, os
+    ataques: o tempo forte ligado pode ser um retardo dissonante)."""
     track = next((t for t in g.tracks if t.role == "counterpoint"), None)
     if track is None:
         return None
@@ -136,7 +138,7 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
 
     rep = g.constraints.get("counterpoint", {})
     species = rep.get("species", 1)
-    per = {1: 1, 2: 2, 3: 4}[species]
+    per = {1: 1, 2: 2, 3: 4, 4: 2}[species]
     spacing = (4.0 if species == 3 else 2.0) / per
     bass = next((t.notes for t in g.tracks if t.role == "bass"), [])
     scale = Scale(g.key_tonic, g.scale)
@@ -144,15 +146,24 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
     starts = {s.start_bar * g.beats_per_bar for s in g.sections}
     segs: list[list] = []
     for n in cps:
-        if segs and abs(n.start - segs[-1][-1].start - spacing) < 1e-6 and n.start not in starts:
+        # 4a especie: notas ligadas duram 2 posicoes; o proximo ataque vem ao fim da nota nominal
+        gap = round(segs[-1][-1].duration / 0.95) * spacing if (segs and species == 4) else spacing
+        if segs and abs(n.start - segs[-1][-1].start - gap) < 1e-6 and n.start not in starts:
             segs[-1].append(n)
         else:
             segs.append([n])
     violations, consonant, total, contrary, moves, bass_par = 0, 0, 0, 0, 0, 0
     kinds = {"passing": 0, "neighbor": 0, "cambiata": 0}
+    n_susp, n_tied, n_slots = 0, 0, 0
     for seg in segs:
-        cp = [int(n.pitch) for n in seg]
-        line = [sounding(mel, n.start) for n in seg]
+        if species == 4:  # grade de posicoes (uma por tempo) com a nota que soa em cada uma
+            t_end = seg[-1].start
+            times = [seg[0].start + k * spacing for k in range(round((t_end - seg[0].start) / spacing) + 1)]
+            cp = [next(int(n.pitch) for n in reversed(seg) if n.start <= t + 1e-9) for t in times]
+        else:
+            times = [n.start for n in seg]
+            cp = [int(n.pitch) for n in seg]
+        line = [sounding(mel, t) for t in times]
         if per > 1:  # tempo fraco sobre pausa da melodia: vale a nota do tempo forte
             line = [line[j - j % per] if (j % per and line[j] is None) else line[j]
                     for j in range(len(line))]
@@ -160,8 +171,16 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
             violations += 1
             continue
         strong = list(range(0, len(cp), per))
-        if per > 1:
-            pcs = [chord_at(n.start) for n in seg]
+        if species == 4:  # consonancia/movimento medidos nos ataques (o forte ligado pode ser retardo)
+            strong = [j for j in range(len(cp)) if not cpt4.is_tied(cp, j, len(cp))]
+            pcs = [chord_at(t) for t in times]
+            violations += len(cpt4.check(line[0::2], cp, scale, above=False, mode="free",
+                                         cf_weak=line[1::2], chord_pcs=pcs))
+            n_susp += cpt4.suspensions(line[0::2], cp, above=False, cf_weak=line[1::2], chord_pcs=pcs)
+            n_tied += sum(cpt4.is_tied(cp, j, len(cp)) for j in range(2, len(cp) - 1, 2))
+            n_slots += max(0, (len(cp) - 1) // 2 - 1)
+        elif per > 1:
+            pcs = [chord_at(t) for t in times]
             cf = line[0::per]
             sub = [line[i * per + 1:(i + 1) * per] for i in range(len(cf) - 1)]
             violations += len(cpt_florid.check(cf, cp, scale, per, above=False, mode="free", sub=sub,
@@ -181,7 +200,7 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
                 moves += 1
                 contrary += cpt.motion(line[h], line[i], cp[h], cp[i]) == "contrary"
         for i in range(1, len(cp)):
-            b0, b1 = sounding(bass, seg[i - 1].start), sounding(bass, seg[i].start)
+            b0, b1 = sounding(bass, times[i - 1]), sounding(bass, times[i])
             if b0 is not None and b1 is not None:
                 iv0, iv1 = (cp[i - 1] - b0) % 12, (cp[i] - b1) % 12
                 if iv0 == iv1 and iv1 in cpt.PERFECT and (cp[i] - cp[i - 1]) * (b1 - b0) > 0:
@@ -195,6 +214,9 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
         out.update(species=species, passing_tones=kinds["passing"])
         if species == 3:
             out["weak_dissonances"] = kinds
+        if species == 4:
+            del out["passing_tones"]
+            out.update(suspensions=n_susp, tie_ratio=round(n_tied / max(1, n_slots), 4))
     return out
 
 

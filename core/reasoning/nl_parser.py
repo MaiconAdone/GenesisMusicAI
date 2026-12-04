@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from engines.composer.composer import CompositionParams, InstrumentSpec, SectionSpec
 
-PARSER_VERSION = "0.5.0"
+PARSER_VERSION = "0.6.0"
 
 _NOTE_PT = {"do": "C", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
 _ACC = {"sustenido": "#", "#": "#", "sharp": "#", "-sharp": "#",
@@ -212,7 +212,8 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
             not re.search(r"sem (contrapont|contramelodi)", t):
         p.counterpoint = True
         rec["counterpoint"] = True
-    for sp, pat in ((2, r"2a?|2nd|segunda|second"), (3, r"3a?|3rd|terceira|third")):
+    for sp, pat in ((2, r"2a?|2nd|segunda|second"), (3, r"3a?|3rd|terceira|third"),
+                    (4, r"4a?|4th|quarta|fourth")):
         if re.search(rf"\b({pat})\s+(especie|species)\b", t) and p.counterpoint:
             p.counterpoint_species = sp
             rec["counterpoint_species"] = sp

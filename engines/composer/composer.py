@@ -15,6 +15,7 @@ from pathlib import Path
 
 from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
 from engines.counterpoint import florid as cpt_florid
+from engines.counterpoint import fourth as cpt4
 from engines.counterpoint import second as cpt2
 from engines.counterpoint import species as cpt
 from engines.harmonic import progression as harm
@@ -71,7 +72,8 @@ class CompositionParams:
     plr_reharm_prob: float = 0.3  # reharmonizacao P/L/R na reexposicao (A2)
     counterpoint: bool = False  # contramelodia abaixo da melodia
     counterpoint_range: tuple[int, int] = (48, 67)
-    # 1: minimas (nota contra nota); 2: seminimas (2 contra 1); 3: seminimas, 4 por compasso (4 contra 1)
+    # 1: minimas (nota contra nota); 2: seminimas (2 contra 1); 3: seminimas, 4 por compasso (4 contra 1);
+    # 4: sincopas (ataque no tempo fraco ligado ao forte; retardos)
     counterpoint_species: int = 1
     harmony_model: str = "heuristic"  # "heuristic" (FUNCTIONAL_MARKOV) | "pop909" (aprendido)
     rhythm_model: str = "cells"  # "cells" (6 celulas fixas) | "neural" (Genesis Rhythm v2)
@@ -151,8 +153,8 @@ def compose(p: CompositionParams) -> GMR:
 
     if p.rhythm_model not in ("cells", "neural"):
         raise ValueError(f"rhythm_model desconhecido: {p.rhythm_model!r}")
-    if p.counterpoint_species not in (1, 2, 3):
-        raise ValueError(f"counterpoint_species deve ser 1, 2 ou 3: {p.counterpoint_species!r}")
+    if p.counterpoint_species not in (1, 2, 3, 4):
+        raise ValueError(f"counterpoint_species deve ser 1 a 4: {p.counterpoint_species!r}")
     cells = _neural_cells(p) if p.rhythm_model == "neural" else (None, None)
     base_motif = mel.generate_motif(rng, bpb, cells[0])
     secondary_motif = mel.generate_motif(rng, bpb, cells[1])
@@ -305,7 +307,8 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
                    regions: list[KeyRegion], sections: list[Section]) -> tuple[list[Note], dict]:
     """Contramelodia abaixo da melodia: 1a especie (uma minima a cada 2 tempos), 2a especie
     (duas seminimas por ponto de 2 tempos; dissonancia fraca so como passagem) ou 3a especie
-    (quatro seminimas por compasso; passagem, bordadura e cambiata).
+    (quatro seminimas por compasso; passagem, bordadura e cambiata) ou 4a especie (sincopas: ataque
+    no tempo fraco ligado ao forte seguinte; dissonancia so como retardo resolvido por grau abaixo).
 
     O 'cantus' e a nota da melodia que soa em cada ponto (nas especies 2 e 3, tambem nos tempos
     fracos);
@@ -316,10 +319,11 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
     rng = random.Random(p.seed + 7919)
     low, high = p.counterpoint_range
     species = p.counterpoint_species
-    per = {1: 1, 2: 2, 3: 4}[species]
+    per = {1: 1, 2: 2, 3: 4, 4: 2}[species]
     step = 4.0 if species == 3 else 2.0
     out: list[Note] = []
-    engine = {1: cpt.ENGINE_VERSION, 2: cpt2.ENGINE_VERSION, 3: cpt_florid.ENGINE_VERSION}[species]
+    engine = {1: cpt.ENGINE_VERSION, 2: cpt2.ENGINE_VERSION, 3: cpt_florid.ENGINE_VERSION,
+              4: cpt4.ENGINE_VERSION}[species]
     report = {"segments": 0, "solved": 0, "points": 0, "engine": engine}
     if species != 1:  # chave ausente = 1a especie (mantem identicos os relatorios antigos)
         report["species"] = species
@@ -347,7 +351,8 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
             elif seg:
                 if per > 1:
                     out += _solve_segment_florid(seg, per, step, scale_at(seg[0][0]), chord_pcs, rng,
-                                                 low, high, s.tension, report, sounding, bass)
+                                                 low, high, s.tension, report, sounding, bass,
+                                                 syncopated=species == 4)
                 else:
                     bass_line = [sounding(tt, bass) for tt, _ in seg]
                     out += _solve_segment(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high,
@@ -384,9 +389,10 @@ def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_
 
 
 def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tension, report, sounding,
-                          bass) -> list[Note]:
-    """Especies 2/3: `per` notas de step/per tempos a partir de cada ponto, exceto o ultimo (que dura
-    o ponto inteiro)."""
+                          bass, syncopated: bool = False) -> list[Note]:
+    """Especies 2/3/4: `per` posicoes de step/per tempos a partir de cada ponto, exceto o ultimo (que
+    dura o ponto inteiro). Na 4a especie (`syncopated`) a nota do tempo forte ligada ao ataque fraco
+    anterior vira uma so nota (ligadura)."""
     if len(seg) < 2:
         return []
     report["segments"] += 1
@@ -407,9 +413,14 @@ def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tens
         lo_lim = hi_lim - 7
     cp = None
     for beam, widen in ((24, 0), (96, 0), (400, 7)):
-        cp = cpt_florid.beam_search(cf, scale, rng, per, above=False, mode="free", low=lo_lim - widen,
-                                    high=hi_lim, sub=sub, chord_pcs=pcs, beam=beam,
-                                    avoid_parallels_with=[bass_line])
+        if syncopated:
+            cp = cpt4.beam_fourth_species(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
+                                          high=hi_lim, cf_weak=[w[0] for w in sub], chord_pcs=pcs,
+                                          beam=beam, avoid_parallels_with=[bass_line])
+        else:
+            cp = cpt_florid.beam_search(cf, scale, rng, per, above=False, mode="free",
+                                        low=lo_lim - widen, high=hi_lim, sub=sub, chord_pcs=pcs,
+                                        beam=beam, avoid_parallels_with=[bass_line])
         if cp is not None:
             break
     if cp is None:
@@ -418,6 +429,17 @@ def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tens
     report["points"] += len(cp)
     vel = int(50 + 40 * tension)
     durs = [dt] * (len(cp) - 1) + [step]
+    if syncopated:
+        report["suspensions"] = report.get("suspensions", 0) + cpt4.suspensions(
+            cf, cp, above=False, cf_weak=[w[0] for w in sub], chord_pcs=pcs)
+        notes: list[Note] = []
+        for i, (t, m, d) in enumerate(zip(times, cp, durs)):
+            if cpt4.is_tied(cp, i, len(cp)):  # ligadura: estende o ataque fraco anterior
+                prev = notes[-1]
+                notes[-1] = _note(prev.pitch, prev.start, (t - prev.start + d) * 0.95, prev.velocity)
+            else:
+                notes.append(_note(m, t, d * 0.95, vel - (6 if i % per else 0)))
+        return notes
     return [_note(m, t, d * 0.95, vel - (6 if i % per else 0))
             for i, (t, m, d) in enumerate(zip(times, cp, durs))]
 
