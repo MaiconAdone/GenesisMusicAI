@@ -48,4 +48,5 @@
 19. ~~Espécies 1–4 na contramelodia: nota sustentada consonante enquanto a melodia se move sob ela.~~
     feito (v0.19.0, espécies 1–5): choques de 13–26 % para 1–10 % (ver `docs/project_status.md`).
 20. ~~Arranjador: instrumentos com extensão real, formações prontas e textura pela tensão.~~ feito
-    (v0.20.0). Próximos passos: articulação/dinâmica por instrumento e audição das formações.
+    (v0.20.0; seletor de formação no Studio na v0.20.1). Próximos passos: articulação/dinâmica
+    por instrumento e audição das formações.

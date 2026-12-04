@@ -95,6 +95,32 @@ def test_overwritten_file_is_not_served_and_old_params_still_verify(tmp_path):
     assert not any(t["role"] == "counterpoint" for t in d["gmr"]["tracks"])
 
 
+def test_compose_with_ensemble(client, tmp_path):
+    ens = client.get("/api/resources").json()["ensembles"]
+    assert {e["key"] for e in ens} == {"string_quartet", "piano_trio", "wind_quintet", "brass_quintet",
+                                      "chamber_orchestra"}
+    assert next(e for e in ens if e["key"] == "string_quartet")["instruments"] == \
+        ["Violin", "Violin", "Viola", "Cello"]
+    r = client.post("/api/compose", json={"key": "D", "scale": "minor", "seed": 2, "ensemble": "string_quartet"})
+    assert r.status_code == 200, r.text
+    d = client.get(f"/api/compositions/{r.json()['id']}").json()
+    assert [t["name"] for t in d["gmr"]["tracks"]] == ["Violin", "Violin", "Viola", "Cello"]  # sem bateria
+    assert "failed_constraints" in d["critic"] and "instrument_ranges_ok" not in d["critic"]["failed_constraints"]
+    # escolha explicita vence o texto; bateria so quando pedida
+    r2 = client.post("/api/compose", json={"prompt": "quarteto de cordas com bateria", "seed": 2,
+                                           "ensemble": "brass_quintet"}).json()
+    assert r2["request"]["recognized"]["ensemble"] == "brass_quintet"
+    names = [t["name"] for t in client.get(f"/api/compositions/{r2['id']}").json()["gmr"]["tracks"]]
+    assert names[0] == "Trumpet" and "Drums" in names
+    assert client.post("/api/compose", json={"ensemble": "kazoo_band"}).status_code == 422
+    # reabre por regeneracao a partir dos parametros gravados
+    c = TestClient(create_app(db_path=tmp_path / "m.db", out_dir=tmp_path / "out2", serve_ui=False))
+    for f in (tmp_path / "out").rglob("*.gmr.json"):
+        f.unlink()
+    assert c.get(f"/api/compositions/{r.json()['id']}").json()["origin"] == {"source": "regenerado",
+                                                                          "verified": True}
+
+
 def test_compose_from_prompt(client):
     r = client.post("/api/compose", json={"prompt": "uma peça em ré menor, 90 bpm", "seed": 1})
     assert r.status_code == 200, r.text

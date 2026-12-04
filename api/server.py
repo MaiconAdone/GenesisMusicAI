@@ -24,7 +24,8 @@ from core.brain.resources import detect
 from core.evaluation import blind_ab
 from core.gmr.schema import GMR
 from core.memory.store import CRITERIA, DECISIONS, DEFAULT_DB, GenesisMemory, recorded_fingerprint
-from core.reasoning.nl_parser import parse
+from core.reasoning.nl_parser import asks_for_drums, parse
+from engines.arrangement.instruments import CATALOG, ENSEMBLES
 from engines.composer.composer import (
     CompositionParams,
     compose,
@@ -36,7 +37,10 @@ from engines.critic.score import score as critic_score
 from engines.notation.musicxml import spelled_progression
 from engines.synthesis.render import export_audio
 
-API_VERSION = "0.1.0"
+API_VERSION = "0.2.0"
+ENSEMBLE_LABELS = {"string_quartet": "Quarteto de cordas", "piano_trio": "Trio com piano",
+                   "wind_quintet": "Quinteto de sopros", "brass_quintet": "Quinteto de metais",
+                   "chamber_orchestra": "Orquestra de câmara"}
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "studio" / "dist"
 
@@ -53,6 +57,9 @@ class ComposeRequest(BaseModel):
     candidates: int = Field(4, ge=1, le=16)
     rounds: int = Field(2, ge=1, le=5)
     repair: bool = False
+    # formacao pronta (chave de ENSEMBLES); vale tambem sobre o pedido em texto. None = sem arranjo
+    # (ou o que o texto pedir)
+    ensemble: str | None = None
 
 
 class EvaluationRequest(BaseModel):
@@ -168,7 +175,9 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
                                                                  "experiments")}
         return {"harmony_models": list(r.harmony_models), "rhythm_models": list(r.rhythm_models),
                 "notes": list(r.notes), "memory": counts, "criteria": list(CRITERIA),
-                "decisions": list(DECISIONS)}
+                "decisions": list(DECISIONS),
+                "ensembles": [{"key": k, "label": ENSEMBLE_LABELS.get(k, k),
+                               "instruments": [CATALOG[i].name for i in v]} for k, v in ENSEMBLES.items()]}
 
     @app.get("/api/compositions")
     def compositions(limit: int = 100) -> list[dict]:
@@ -211,6 +220,8 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
     @app.post("/api/compose")
     def compose_endpoint(req: ComposeRequest) -> dict:
         t0 = time.perf_counter()
+        if req.ensemble is not None and req.ensemble not in ENSEMBLES:
+            raise HTTPException(422, f"ensemble deve ser um de {sorted(ENSEMBLES)}")
         request = None
         if req.prompt:
             request = parse(req.prompt, default_seed=req.seed)
@@ -218,6 +229,11 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
         else:
             params = CompositionParams(key=req.key, scale=req.scale, bpm=req.bpm, seed=req.seed)
         params.harmony_model, params.rhythm_model = req.harmony_model, req.rhythm_model
+        if req.ensemble is not None:  # escolha explicita vence o texto; bateria so se o texto pedir
+            params.ensemble = list(ENSEMBLES[req.ensemble])
+            params.drums = bool(req.prompt) and asks_for_drums(req.prompt)
+            if request:
+                request.recognized["ensemble"] = req.ensemble
         brain = None
         try:
             if req.brain:

@@ -96,6 +96,7 @@ export interface Resources {
   memory: Record<string, number>;
   criteria: string[];
   decisions: string[];
+  ensembles: { key: string; label: string; instruments: string[] }[];
 }
 
 export interface Experiment {
@@ -118,6 +119,7 @@ export interface ComposeRequest {
   candidates?: number;
   rounds?: number;
   repair?: boolean;
+  ensemble?: string | null;
 }
 
 export interface ComposeResponse {

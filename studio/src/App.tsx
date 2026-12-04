@@ -133,6 +133,7 @@ function ComposePanel({
   const [harmony, setHarmony] = useState("heuristic");
   const [rhythm, setRhythm] = useState("cells");
   const [brain, setBrain] = useState(false);
+  const [ensemble, setEnsemble] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -147,6 +148,7 @@ function ComposePanel({
         harmony_model: harmony,
         rhythm_model: rhythm,
         brain,
+        ensemble: ensemble || null,
       });
       const uns = r.request?.unsupported ?? [];
       setNote(`Pronta em ${r.seconds}s` + (uns.length ? ` · não suportado: ${uns.join(", ")}` : ""));
@@ -221,6 +223,23 @@ function ComposePanel({
           </select>
         </label>
       </div>
+      <label>
+        Formação
+        <select value={ensemble} onChange={(e) => setEnsemble(e.target.value)}>
+          <option value="">{mode === "prompt" ? "a do pedido (ou faixas padrão)" : "faixas padrão"}</option>
+          {(resources?.ensembles ?? []).map((en) => (
+            <option key={en.key} value={en.key} title={en.instruments.join(", ")}>
+              {en.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {ensemble && (
+        <div className="hint">
+          {resources?.ensembles.find((en) => en.key === ensemble)?.instruments.join(" · ")}
+          {mode === "prompt" ? " — substitui instrumentos citados no texto" : ""}
+        </div>
+      )}
       <label className="check">
         <input type="checkbox" checked={brain} onChange={(e) => setBrain(e.target.checked)} />
         Genesis Brain (gera candidatos, avalia e escolhe)

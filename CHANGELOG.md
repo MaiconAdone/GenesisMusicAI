@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.1 — 2026-12-04
+- Studio: seletor "Formação" no painel Compor. A lista vem de `/api/resources` (`ensembles`) e
+  mostra os instrumentos da formação escolhida.
+- A escolha vale nos dois modos (texto e parâmetros) e substitui os instrumentos citados no texto.
+- API 0.2.0: `ComposeRequest.ensemble` aceita uma chave de formação; chave desconhecida dá 422.
+  Com formação escolhida, a bateria só entra se o texto pedir.
+- Parser: `asks_for_drums` passou a ser público.
+- Teste de API: composição com formação, prioridade sobre o texto e reabertura por regeneração
+  verificada. 267 testes.
+
 ## 0.20.0 — 2026-12-04
 - Arranjador (`engines/arrangement`, Fase 2). Catálogo com 19 instrumentos: extensão em altura real,
   programa GM e polifonia. Fonte: orchestralibrary.com; as extensões escritas foram convertidas pela

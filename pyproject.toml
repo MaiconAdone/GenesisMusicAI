@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genesis-music-ai"
-version = "0.20.0"
+version = "0.20.1"
 description = "Genesis Music AI - IA musical neuro-simbolica local"
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "scipy>=1.11", "mido>=1.3", "pydantic>=2.5", "soundfile>=0.12"]

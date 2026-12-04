@@ -1,5 +1,11 @@
 # Status do projeto
 
+## 2026-12-04 — v0.20.1: formação no Studio
+- `pytest`: **267 passed**; `ruff`: limpo; `npm run build`: ok.
+- Verificado na interface com banco temporário (`GENESIS_DB` no scratchpad, nunca no banco real):
+  "Quarteto de cordas" no modo texto gerou as faixas Violin, Violin, Viola e Cello, sem bateria.
+  Nenhum erro no console.
+
 ## 2026-12-04 — v0.20.0: arranjador (instrumentação)
 - `pytest`: **266 passed**; `ruff`: limpo.
 - Varredura: 60 composições por formação (30 seeds × com/sem contramelodia; espécies 1–5; 4
