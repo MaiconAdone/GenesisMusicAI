@@ -1,5 +1,32 @@
 # Status do projeto
 
+## 2026-12-04 — v0.20.0: arranjador (instrumentação)
+- `pytest`: **266 passed**; `ruff`: limpo.
+- Varredura: 60 composições por formação (30 seeds × com/sem contramelodia; espécies 1–5; 4
+  tonalidades; menor a cada 3 seeds; modulação nas seeds ímpares).
+
+  | Formação | fora da extensão | restrições violadas | notas dobradas de oitava | corr. densidade × tensão |
+  |---|---|---|---|---|
+  | quarteto de cordas | 0 | 0 | 2 (voz 1) | 0,44 |
+  | trio com piano | 0 | 0 | 0 | 0 |
+  | quinteto de sopros | 0 | 0 | 5 (voz 1) | 0,88 |
+  | quinteto de metais | 0 | 0 | 534 (melodia 112, só sem contramelodia; voz 271; baixo 151) | 0,88 |
+  | orquestra de câmara | 0 | 0 | 162 (baixo) | 0,99 |
+
+- Antes da regra "melodia e contramelodia mudam juntas de oitava", o quinteto de metais tinha 8 de
+  30 composições com contramelodia que violavam o contraponto: o trompete não alcança a melodia
+  aguda, e dobrar notas isoladas do cantus firmus criava 5ª/8ª diretas e cruzamentos. Hoje, nenhuma
+  nota da melodia ou da contramelodia é dobrada quando há contramelodia.
+- Trio com piano: correlação 0, porque a harmonia vai em bloco ao piano e não há instrumento livre
+  para dobrar nem vozes para afinar.
+- Compatibilidade: composições sem `ensemble` são idênticas à v0.19.0. Comparamos o id e o hash das
+  faixas de 18 composições com o HEAD anterior num worktree.
+- Tempo: ~0,1 s por composição com arranjo (inclui avaliação).
+- Limitações:
+  - Extensões de uma única fonte, sem "região confortável".
+  - Sem articulação, dinâmica por instrumento ou idiomatismo (respiração, cordas duplas).
+  - Notas dobradas de oitava nas vozes e no baixo podem gerar saltos.
+  - Não avaliado por ouvido.
 ## 2026-12-04 — v0.19.0: nota sustentada contra a melodia (espécies 1–5)
 - `pytest`: **253 passed**; `ruff`: limpo.
 - Métrica (`held_clashes`): ataques da melodia sob uma nota sustentada da contramelodia que chocam

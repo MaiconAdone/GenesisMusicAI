@@ -11,6 +11,7 @@ from collections import Counter
 
 from core.gmr.schema import GMR
 from core.gmr.timeline import attacks_between, sounding_pitch
+from engines.arrangement.instruments import by_program
 from engines.counterpoint import fifth as cpt5
 from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import fourth as cpt4
@@ -86,6 +87,9 @@ def evaluate(g: GMR) -> dict:
     counterpoint = _counterpoint_metrics(g, mel)
     if counterpoint is not None:
         constraints["counterpoint_ok"] = counterpoint["violations"] == 0 and counterpoint["all_segments_solved"]
+    instrumentation = _instrumentation(g)
+    if "arrangement" in g.constraints:
+        constraints["instrument_ranges_ok"] = instrumentation["out_of_range"] == 0
     modulation = None
     if "modulation" in g.constraints:
         modulation = _modulation_evidence(g)
@@ -116,6 +120,7 @@ def evaluate(g: GMR) -> dict:
         },
         "tonal_regions": [r.key_name for r in g.key_regions],
         "counterpoint": counterpoint,
+        "instrumentation": instrumentation,
         "modulation": modulation,
         "form": {"sections": per_section, "tension_velocity_correlation": corr},
         "constraints": constraints,
@@ -262,6 +267,28 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
             out.update(weak_dissonances={"passing": kinds["passing"], "neighbor": kinds["neighbor"]},
                        suspensions=n_susp, rhythm=rhythm)
     return out
+
+
+def _instrumentation(g: GMR) -> dict:
+    """Notas fora da extensao de cada instrumento do catalogo (pelo programa GM; instrumentos fora do
+    catalogo ficam com `out_of_range` = None) e densidade da textura por secao (faixas com notas)
+    contra a tensao alvo."""
+    tracks, total = [], 0
+    bpb = g.beats_per_bar
+    for t in g.tracks:
+        if t.is_drum:
+            continue
+        inst = by_program(t.program)
+        oor = None if inst is None else sum(not inst.low <= n.pitch <= inst.high for n in t.notes)
+        total += oor or 0
+        tracks.append({"name": t.name, "role": t.role, "notes": len(t.notes), "out_of_range": oor})
+    active = {}
+    for s in g.sections:
+        b0, b1 = s.start_bar * bpb, (s.start_bar + s.bars) * bpb
+        active[s.name] = sum(any(b0 <= n.start < b1 for n in t.notes) for t in g.tracks if not t.is_drum)
+    corr = _pearson([s.tension for s in g.sections], [float(active[s.name]) for s in g.sections])
+    return {"tracks": tracks, "out_of_range": total, "active_tracks_by_section": active,
+            "density_tension_correlation": corr}
 
 
 def _held_clashes(cps, mel, species: int, chord_at) -> tuple[int, int]:

@@ -4,7 +4,7 @@
 |---|---|
 | 0 — Diagnóstico e infraestrutura | **Parcial**: diagnóstico, venv, caches, Git, scripts. PyTorch CUDA instalado (v0.7.0); FFmpeg dispensado (soundfile) |
 | 1 — Scientific Core | **Concluída v0.1** (PCs, intervalos, frequências, escalas, acordes, geometria, simetrias, quintas, trítono, Fourier, Lissajous, euclidianos; testada). Wavelets pendentes |
-| 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Contraponto de 1ª–5ª espécies (nota sustentada contra a melodia, v0.19), P/L/R, MusicXML feitos; falta arranjo |
+| 2 — Compositor algorítmico | **Iniciada**: GMR, melodia, harmonia, ritmo, motivos, MIDI, WAV. Contraponto de 1ª–5ª espécies (nota sustentada contra a melodia, v0.19), P/L/R, MusicXML e arranjador (formações, extensões, textura pela tensão, v0.20) feitos |
 | 3 — Probabilística | **Baseline v0.8**: Markov aprendido do POP909 (harmonia integrada; melodia avaliada) |
 | 4 — Modelos neurais | **Em andamento**: Genesis Rhythm v2 condicionado, integrado ao compositor (opcional) |
 | 5 — Genesis Brain | **Iniciada v0.1**: máquina de estados, Crítico/Recursos/Memória como agentes-ferramenta; sem LangGraph |
@@ -47,3 +47,5 @@
     feito (v0.18.0).
 19. ~~Espécies 1–4 na contramelodia: nota sustentada consonante enquanto a melodia se move sob ela.~~
     feito (v0.19.0, espécies 1–5): choques de 13–26 % para 1–10 % (ver `docs/project_status.md`).
+20. ~~Arranjador: instrumentos com extensão real, formações prontas e textura pela tensão.~~ feito
+    (v0.20.0). Próximos passos: articulação/dinâmica por instrumento e audição das formações.

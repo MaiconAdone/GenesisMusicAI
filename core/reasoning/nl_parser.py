@@ -10,9 +10,10 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from engines.arrangement.instruments import ENSEMBLES, by_program
 from engines.composer.composer import CompositionParams, InstrumentSpec, SectionSpec
 
-PARSER_VERSION = "0.7.0"
+PARSER_VERSION = "0.8.0"
 
 _NOTE_PT = {"do": "C", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
 _ACC = {"sustenido": "#", "#": "#", "sharp": "#", "-sharp": "#",
@@ -50,6 +51,13 @@ _INSTRUMENTS: dict[str, tuple[str, int, tuple[str, ...]]] = {
     "orgao": ("Organ", 19, ("harmony",)), "organ": ("Organ", 19, ("harmony",)),
     "harpa": ("Harp", 46, ("harmony", "melody")), "harp": ("Harp", 46, ("harmony", "melody")),
     "pad": ("Synth Pad", 88, ("harmony",)), "sintetizador": ("Synth Lead", 81, ("melody",)),
+}
+_ENSEMBLE_WORDS = {  # formacoes prontas -> chave de engines.arrangement.instruments.ENSEMBLES
+    r"quarteto de cordas|string quartet": "string_quartet",
+    r"trio (?:com|de) piano|piano trio": "piano_trio",
+    r"quinteto de (?:sopros|madeiras)|(?:wood)?wind quintet": "wind_quintet",
+    r"quinteto de metais|brass quintet": "brass_quintet",
+    r"orquestra de camara|chamber orchestra": "chamber_orchestra",
 }
 _DRUM_WORDS = ("bateria", "percussao", "drums", "percussion")
 _NO_DRUMS = re.compile(r"\b(sem|without|no)\s+(bateria|percussao|drums|percussion)")
@@ -226,13 +234,18 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
             unsupported.append(f"{label} (ainda nao implementado)")
 
     # --- instrumentos
+    preset = next((key for pat, key in _ENSEMBLE_WORDS.items() if re.search(rf"\b(?:{pat})\b", t)), None)
     found: list[tuple[int, str]] = []
-    for name in sorted(_INSTRUMENTS, key=len, reverse=True):
+    for name in sorted(_INSTRUMENTS, key=len, reverse=True) if preset is None else ():
         for mm in re.finditer(rf"\b{name}\b", t):
             if not any(s <= mm.start() < s + len(n) for s, n in found):  # evita 'baixo' em 'baixo eletrico'
                 found.append((mm.start(), name))
     found.sort()
-    if found:
+    if preset is not None:  # formacao pronta: o arranjador distribui as partes
+        p.ensemble = list(ENSEMBLES[preset])
+        rec["ensemble"] = preset
+        p.drums = any(w in t for w in _DRUM_WORDS) and not _NO_DRUMS.search(t)
+    elif found:
         roles: dict[str, InstrumentSpec] = {}
         pending = []
         for _, name in found:
@@ -248,6 +261,14 @@ def parse(text: str, default_seed: int = 42) -> ParsedRequest:
             roles["counterpoint"] = pending.pop(0)
         p.instruments = roles
         rec["instruments"] = {r: i.name for r, i in roles.items()}
+        catalog = [by_program(_INSTRUMENTS[name][1]) for _, name in found]
+        # mais instrumentos que papeis e todos no catalogo: o arranjador distribui (com pelo menos um
+        # instrumento por parte: melodia, harmonia, baixo e, se pedida, contramelodia)
+        if pending and all(catalog) and len(catalog) >= 3 + p.counterpoint:
+            p.ensemble = [i.key for i in catalog]
+            rec["ensemble"] = p.ensemble
+            del rec["instruments"]
+            pending = []
         if pending:
             unsupported.append(f"instrumentos extras sem papel livre: {', '.join(i.name for i in pending)} "
                                "(arranjo atual: melodia, harmonia, baixo e contramelodia)")

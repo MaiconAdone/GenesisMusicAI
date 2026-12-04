@@ -43,6 +43,7 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/melody` | motivos, sequência, inversão, retrógrado, aumentação, variação rítmica, realização |
 | `engines/tonal_navigation` | distância tonal, acordes-pivô, plano de modulação (pivô/direta) |
 | `engines/transformation` | reharmonização neo-riemanniana P/L/R; reparo local de saltos (`repair.py`) |
+| `engines/arrangement` | Arranjador: catálogo de instrumentos (extensão real, GM), formações prontas ("quarteto de cordas", "quinteto de metais"...), distribuição das partes por registro, oitavas sem cruzamento, dobras/afinamento pela tensão |
 | `engines/counterpoint` | 1ª–5ª espécies (`florid.py`: passagem, bordadura, cambiata; `fourth.py`: síncopas e retardos; `fifth.py`: florido em colcheias): verificador de regras, cantus firmus, beam search (`scripts/counterpoint_lab.py [--species 2|3|4|5]`); contramelodia com "contraponto de 2ª–5ª espécie" ou "contraponto florido" no pedido |
 | `engines/composer` | forma com curva de tensão, 4 faixas (melodia, cordas, baixo, bateria) |
 | `engines/synthesis` | síntese própria NumPy; exportação MIDI (mido), WAV/FLAC/MP3/OGG (soundfile), stems e JSON |

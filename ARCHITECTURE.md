@@ -55,6 +55,13 @@ melodia (`timeline.attacks_between` + `species.held_clash`), com degraus de rela
 compositor. O Crítico reverifica com as mesmas regras; um verificador
 independente (`tests/scientific/test_counterpoint_independent.py`) não importa os motores.
 
+## v0.20: arranjo
+`engines/arrangement` roda no fim do compositor quando `ensemble` é dado. Ele recebe as partes
+(melodia, baixo, harmonia, contramelodia) e devolve as faixas. A harmonia vira vozes ou um bloco.
+As partes vão aos instrumentos sem inverter o registro (programação dinâmica), com oitavas
+escolhidas em conjunto. Melodia e contramelodia andam juntas. A textura acompanha a tensão das
+seções. O relatório fica em `constraints["arrangement"]`; o Crítico mede `instrumentation`.
+
 ## v0.6: memória
 `core/memory/store.py` (SQLite) fica fora do pipeline de geração: `scripts/compose.py` registra a
 GMR avaliada; `scripts/memory.py` recebe avaliações humanas e agrega preferências. Nenhum motor lê a

@@ -16,6 +16,8 @@ from pathlib import Path
 
 from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
 from core.gmr.timeline import attacks_between, sounding_pitch
+from engines.arrangement.arranger import ENGINE_VERSION as ARRANGER_VERSION
+from engines.arrangement.arranger import arrange
 from engines.counterpoint import fifth as cpt5
 from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import fourth as cpt4
@@ -82,6 +84,8 @@ class CompositionParams:
     rhythm_model: str = "cells"  # "cells" (6 celulas fixas) | "neural" (Genesis Rhythm v2)
     rhythm_checkpoint: str = "checkpoints/rhythm/genesis_rhythm_v2_small_cond.pt"
     rhythm_temperature: float = 1.0
+    # formacao para o arranjador (chaves de engines.arrangement.instruments.CATALOG); None = faixas fixas
+    ensemble: list[str] | None = None
 
 
 def recorded_params(p: CompositionParams) -> dict:
@@ -90,6 +94,8 @@ def recorded_params(p: CompositionParams) -> dict:
     params = asdict(p)
     if p.counterpoint_species == 1:
         del params["counterpoint_species"]
+    if p.ensemble is None:  # idem para o arranjo (v0.20.0)
+        del params["ensemble"]
     return params
 
 
@@ -312,6 +318,12 @@ def compose(p: CompositionParams) -> GMR:
         tracks.append(Track(name=inst.name, role="counterpoint", program=inst.program, channel=3,
                             timbre=timbre_for(inst.program, "counterpoint"), gain=0.6, notes=cp_notes))
         constraints["counterpoint"] = cp_report
+    engines = {"harmonic": harm.ENGINE_VERSION, "melody": mel.ENGINE_VERSION,
+               "tonal_navigation": nav.ENGINE_VERSION, "transformation": reharm.ENGINE_VERSION}
+    if p.ensemble is not None:  # arranjo: as faixas abstratas viram partes dos instrumentos
+        parts = {t.role: t.notes for t in tracks}
+        tracks, constraints["arrangement"] = arrange(parts, p.ensemble, sections, chord_events)
+        engines["arrangement"] = ARRANGER_VERSION
     if p.drums:
         tracks.append(Track(name="Drums", role="drums", program=0, channel=9, is_drum=True,
                             timbre="drums", gain=0.7, notes=drum_notes))
@@ -320,11 +332,7 @@ def compose(p: CompositionParams) -> GMR:
                key_regions=regions, chords=chord_events, tracks=tracks,
                constraints=constraints,
                provenance=Provenance(generator=f"genesis.composer/{COMPOSER_VERSION}",
-                                     engines={"harmonic": harm.ENGINE_VERSION,
-                                              "melody": mel.ENGINE_VERSION,
-                                              "tonal_navigation": nav.ENGINE_VERSION,
-                                              "transformation": reharm.ENGINE_VERSION},
-                                     parameters=params))
+                                     engines=engines, parameters=params))
 
 
 def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], chords: list[ChordEvent],

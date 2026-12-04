@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.20.0 — 2026-12-04
+- Arranjador (`engines/arrangement`, Fase 2). Catálogo com 19 instrumentos: extensão em altura real,
+  programa GM e polifonia. Fonte: orchestralibrary.com; as extensões escritas foram convertidas pela
+  transposição. O baixo elétrico foi calculado da afinação, porque não está na fonte.
+- Formações prontas: quarteto de cordas, trio com piano, quinteto de sopros, quinteto de metais e
+  orquestra de câmara.
+- Como o arranjo funciona:
+  - As partes vão para os instrumentos sem inverter o registro (programação dinâmica).
+  - Os deslocamentos de oitava são escolhidos em conjunto para evitar notas fora da extensão e
+  cruzamentos.
+  - Melodia e contramelodia mudam juntas de oitava.
+  - A harmonia é reduzida a vozes (prioridade 3ª > 7ª > 5ª > fundamental) ou vai em bloco para um
+  instrumento polifônico.
+  - Nas seções com tensão ≥ 0,6, os instrumentos livres dobram a melodia. Nas seções com tensão
+  < 0,3, as vozes internas são afinadas.
+- Compositor: parâmetro `ensemble`. Sem ele, a saída e os ids são idênticos aos da v0.19.0
+  (verificado).
+- Crítico: métrica `instrumentation` (notas fora da extensão, faixas ativas por seção, correlação
+  densidade × tensão) e a restrição `instrument_ranges_ok`.
+- Parser 0.8.0:
+  - Reconhece as formações prontas (PT/EN).
+  - Com 3 ou mais instrumentos (4 com contramelodia), todos no catálogo, o arranjador distribui os
+  instrumentos que antes ficavam "sem papel livre".
+- 266 testes.
 ## 0.19.0 — 2026-12-04
 - Nota sustentada da contramelodia contra a melodia que se move sob ela (item 19), nas espécies
   1–5. `core/gmr/timeline.attacks_between` lista os ataques da melodia enquanto a nota soa, marcando
