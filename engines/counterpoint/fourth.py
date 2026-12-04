@@ -30,11 +30,12 @@ from engines.counterpoint.species import (
     Violation,
     _leading_tone,
     harmonic_interval,
+    held_clash,
     motion,
 )
 from scientific_core.music_theory.scales import Scale
 
-ENGINE_VERSION = "0.2.0"  # v0.17.1: nota real da melodia, sonoridade antes do ataque, continuidade entre segmentos
+ENGINE_VERSION = "0.3.0"  # v0.19.0: nota sustentada x ataques da voz dada (held_clash)
 PER = 2
 SUSPENSIONS_ABOVE = {10, 11, 5, 1, 2}  # 7-6, 4-3, 9-8 (classe do intervalo no tempo forte)
 SUSPENSIONS_BELOW = {1, 2}  # 2-3 (e 9-10)
@@ -71,7 +72,8 @@ def is_suspension(line, cp, j, above, chord_pcs) -> bool:
 
 
 def violations_at(line: list[int], cp: list[int], j: int, scale: Scale, above: bool = True,
-                  mode: str = "strict", chord_pcs: list[tuple[int, ...]] | None = None) -> list[Violation]:
+                  mode: str = "strict", chord_pcs: list[tuple[int, ...]] | None = None,
+                  inner: list | None = None) -> list[Violation]:
     total = len(line)
     strong = j % 2 == 0
     m = cp[j]
@@ -81,6 +83,9 @@ def violations_at(line: list[int], cp: list[int], j: int, scale: Scale, above: b
     v: list[Violation] = []
     if hi < lo:
         v.append(Violation(j, "voice_crossing"))
+    if inner is not None and held_clash(m, inner[j], above,
+                                        (SUSPENSIONS_ABOVE if above else SUSPENSIONS_BELOW) if tied else ()):
+        v.append(Violation(j, "held_dissonance"))
     if mode == "strict" and abs(hi - lo) > 19:
         v.append(Violation(j, "spacing", f"{abs(hi - lo)} st"))
     if strong:
@@ -129,7 +134,7 @@ def violations_at(line: list[int], cp: list[int], j: int, scale: Scale, above: b
 
 def check(cf: list[int], cp: list[int], scale: Scale, above: bool = True, mode: str = "strict",
           cf_weak: list[int] | None = None,
-          chord_pcs: list[tuple[int, ...]] | None = None) -> list[Violation]:
+          chord_pcs: list[tuple[int, ...]] | None = None, inner: list | None = None) -> list[Violation]:
     """Verifica uma 4a especie (len(cp) == 2*len(cf) - 1; nota ligada repetida no tempo forte)."""
     sub = None if cf_weak is None else [[w] for w in cf_weak]
     line = florid.flatten(cf, PER, sub)
@@ -137,7 +142,7 @@ def check(cf: list[int], cp: list[int], scale: Scale, above: bool = True, mode: 
         return [Violation(-1, "length", f"{len(cp)} != {len(line)}")]
     out: list[Violation] = []
     for j in range(len(line)):
-        out += violations_at(line, cp, j, scale, above, mode, chord_pcs)
+        out += violations_at(line, cp, j, scale, above, mode, chord_pcs, inner)
     return out
 
 
@@ -174,17 +179,19 @@ def beam_fourth_species(cf: list[int], scale: Scale, rng: random.Random, above: 
                         cf_weak: list[int] | None = None,
                         chord_pcs: list[tuple[int, ...]] | None = None, beam: int = 24,
                         avoid_parallels_with: list[list[int | None]] | None = None,
-                        prev: tuple[int, int | None] | None = None) -> list[int] | None:
+                        prev: tuple[int, int | None] | None = None,
+                        inner: list | None = None, held_soft: bool = False) -> list[int] | None:
     sub = None if cf_weak is None else [[w] for w in cf_weak]
 
     def checker(line, cp, j):
-        return violations_at(line, cp, j, scale, above, mode, chord_pcs)
+        return violations_at(line, cp, j, scale, above, mode, chord_pcs, inner)
 
     def coster(line, cp, j, center):
         return _cost(line, cp, j, above, center, chord_pcs)
 
     return florid.beam_search(cf, scale, rng, PER, above, mode, low, high, sub, chord_pcs, beam,
-                              avoid_parallels_with, checker=checker, coster=coster, prev=prev)
+                              avoid_parallels_with, checker=checker, coster=coster, prev=prev,
+                              held_soft=held_soft)
 
 
 def strict_fourth_species(cf: list[int], scale: Scale, rng: random.Random, above: bool = True,

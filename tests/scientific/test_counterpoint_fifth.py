@@ -67,10 +67,20 @@ def test_suspension_rules_and_parallels():
                                                mode="strict")
 
 
-def test_final_tail_against_moving_voice():
+def test_final_against_moving_voice():
     notes = [(0, 4, 67), (4, 8, 72), (12, 4, 71), (16, 8, 72)]
-    assert V.check(CF, notes, C, True, "free", tail=[64, 69, 64]) == []
-    assert "held_dissonance" in {v.rule for v in V.check(CF, notes, C, True, "free", tail=[71])}
+    inner = [[] for _ in range(17)]
+    inner[16] = [(64, False, (), 1.0), (69, False, (), 2.0)]  # consonantes com a final
+    assert V.check(CF, notes, C, True, "free", inner=inner) == []
+    inner[16] = [(71, False, (), 1.0)]  # Si sob Do5: 7a nao tratada
+    assert "held_dissonance" in {v.rule for v in V.check(CF, notes, C, True, "free", inner=inner)}
+    inner[16] = [(71, True, (), 1.0)]  # passagem da propria voz dada: aceita
+    assert V.check(CF, notes, C, True, "free", inner=inner) == []
+
+
+def test_flatten_by_eighths():
+    line = V.flatten([60, 62], [[61, 62, 63, 64, 65, 66, 67]])
+    assert line == [60, 61, 62, 63, 64, 65, 66, 67, 62]
 
 
 @pytest.mark.parametrize("name,tonic", [("major", 0), ("minor", 2), ("phrygian", 4), ("mixolydian", 7)])

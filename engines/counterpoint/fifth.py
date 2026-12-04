@@ -32,6 +32,7 @@ from engines.counterpoint.fourth import SUSPENSIONS_ABOVE, SUSPENSIONS_BELOW
 from engines.counterpoint.species import (
     ALLOWED_LEAPS,
     CONSONANT,
+    HELD_COST,
     PERFECT,
     Violation,
     _candidates,
@@ -39,11 +40,12 @@ from engines.counterpoint.species import (
     _parallel_with_others,
     continues_from,
     harmonic_interval,
+    held_clash,
     motion,
 )
 from scientific_core.music_theory.scales import Scale
 
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"  # v0.19.0: voz dada por colcheia, ataques sob nota sustentada (held_clash)
 PER = 8  # colcheias por nota do cantus
 RHYTHMS = {0: (4, 2), 2: (2, 1), 3: (1,), 4: (4, 2, 8), 6: (2, 1), 7: (1,)}
 Note5 = tuple[int, int, int]  # (posicao, duracao, altura), em colcheias
@@ -52,18 +54,18 @@ _RHYTHM_COST = {8: 0.9, 4: 0.1, 2: 0.25, 1: 0.35}
 
 
 def flatten(cf: list[int], sub: list[list[int]] | None = None) -> list[int]:
-    """Voz dada em cada colcheia: [cf0 x2, s0 x2, s1 x2, s2 x2, cf1 x2, ..., cf_{n-1}]."""
+    """Voz dada em cada colcheia. `sub[i]` com 3 notas (2o-4o tempos: [cf0 x2, s0 x2, s1 x2, s2 x2,
+    cf1 x2, ...]) ou com 7 notas (cada colcheia apos o tempo 1: [cf0, s0, s1, ..., s6, cf1, ...])."""
     n = len(cf)
     if n < 2:
         raise ValueError("cantus com >= 2 notas")
     if sub is None:
         sub = [[c] * 3 for c in cf[:-1]]
-    if len(sub) != n - 1 or any(len(s) != 3 for s in sub):
-        raise ValueError(f"sub deve ter {n - 1} grupos de 3 notas")
+    if len(sub) != n - 1 or any(len(s) not in (3, 7) for s in sub):
+        raise ValueError(f"sub deve ter {n - 1} grupos de 3 ou 7 notas")
     line: list[int] = []
     for c, s in zip(cf, sub, strict=False):
-        for x in (c, *s):
-            line += [x, x]
+        line += [c, *s] if len(s) == 7 else [x for x in (c, *s) for _ in (0, 1)]
     return line + [cf[-1]]
 
 
@@ -121,9 +123,12 @@ def _pitch_at(notes: list[Note5], k: int, pos: int) -> int:
 
 def violations(line: list[int], notes: list[Note5], k: int, scale: Scale, above: bool = True,
                mode: str = "strict", chord_pcs: list[tuple[int, ...]] | None = None,
-               tail: list[int] | None = None) -> list[Violation]:
-    """Regras que envolvem a nota k (e a saida da nota k-1), dado notes[:k+1]. `tail` = voz dada
-    nos tempos 2-4 sob a nota final (contramelodia: a melodia continua enquanto a final soa)."""
+               inner: list | None = None) -> list[Violation]:
+    """Regras que envolvem a nota k (e a saida da nota k-1), dado notes[:k+1].
+
+    `inner[h]` (contramelodia): ataques da voz dada em [t_h, t_h + colcheia) (na final, enquanto ela
+    soa), de `core.gmr.timeline.attacks_between`; com ele, a nota sustentada e verificada contra
+    cada ataque por `held_clash` (no lugar da consonancia simples em cada tempo)."""
     total = len(line)
     p, d, m = notes[k]
     q = p % PER
@@ -140,12 +145,13 @@ def violations(line: list[int], notes: list[Note5], k: int, scale: Scale, above:
         v.append(Violation(p, "dissonance", f"ic={iv}"))
     if strict and q == 0 and 0 < p < total - 1 and hi == lo:
         v.append(Violation(p, "internal_unison"))
-    if final and tail:
-        for x in tail:
-            th, tl = (m, x) if above else (x, m)
-            if th < tl or harmonic_interval(th, tl) not in CONSONANT:
-                v.append(Violation(p, "held_dissonance", "final"))
-    if not final:
+    if inner is not None:
+        susp = SUSPENSIONS_ABOVE if above else SUSPENSIONS_BELOW
+        for h in range(p, p + 1 if final else min(p + d, total)):
+            allow = susp if is_tie(notes[k]) and h >= p + 4 else ()
+            if held_clash(m, inner[h], above, allow, skip_start=h == p):
+                v.append(Violation(h, "held_dissonance"))
+    elif not final:
         for h in range(p + 2, min(p + d, total), 2):  # tempos em que a nota continua soando
             hh, hl = _hl(line, m, h, above)
             ivh = harmonic_interval(hh, hl)
@@ -222,7 +228,7 @@ def rhythm_errors(notes: list[Note5], total: int) -> list[Violation]:
 
 def check(cf: list[int], notes: list[Note5], scale: Scale, above: bool = True, mode: str = "strict",
           sub: list[list[int]] | None = None, chord_pcs: list[tuple[int, ...]] | None = None,
-          tail: list[int] | None = None) -> list[Violation]:
+          inner: list | None = None) -> list[Violation]:
     """Verifica uma 5a especie (ritmo e regras). Vazio = valido."""
     line = flatten(cf, sub)
     errs = rhythm_errors(notes, len(line))
@@ -230,7 +236,7 @@ def check(cf: list[int], notes: list[Note5], scale: Scale, above: bool = True, m
         return errs
     out: list[Violation] = []
     for k in range(len(notes)):
-        out += violations(line, notes, k, scale, above, mode, chord_pcs, tail)
+        out += violations(line, notes, k, scale, above, mode, chord_pcs, inner)
     return out
 
 
@@ -276,7 +282,7 @@ def beam_search(cf: list[int], scale: Scale, rng: random.Random, above: bool = T
                 sub: list[list[int]] | None = None, chord_pcs: list[tuple[int, ...]] | None = None,
                 beam: int = 24, avoid_parallels_with: list[list] | None = None,
                 prev: tuple[int, int | None] | None = None,
-                tail: list[int] | None = None) -> list[Note5] | None:
+                inner: list | None = None, held_soft: bool = False) -> list[Note5] | None:
     """Busca em feixe sincronizada por posicao (colcheia): cada estado que chega a uma posicao
     escolhe duracao e altura da proxima nota. `chord_pcs` e `avoid_parallels_with` sao indexados
     pela linha em colcheias; desempate aleatorio por seed."""
@@ -322,12 +328,18 @@ def beam_search(cf: list[int], scale: Scale, rng: random.Random, above: bool = T
                         continue
                     trial = seq + [(p, d, m)]
                     k = len(trial) - 1
-                    if violations(line, trial, k, scale, above, mode, chord_pcs, tail):
+                    viol = violations(line, trial, k, scale, above, mode, chord_pcs, inner)
+                    held = 0
+                    if held_soft and viol:  # regra da nota sustentada como custo
+                        held = sum(v.rule == "held_dissonance" for v in viol)
+                        viol = [v for v in viol if v.rule != "held_dissonance"]
+                    if viol:
                         continue
                     if k and avoid_parallels_with and _parallel_with_others(
                             [seq[-1][2], m], 1, [[o[seq[-1][0]], o[p]] for o in avoid_parallels_with]):
                         continue
-                    item = (cost + _cost(line, trial, k, above, center, chord_pcs), rng.random(), trial)
+                    item = (cost + _cost(line, trial, k, above, center, chord_pcs) + HELD_COST * held,
+                            rng.random(), trial)
                     if p == total - 1:
                         finals.append(item)
                     else:

@@ -11,6 +11,7 @@ com o baixo.
 import pytest
 
 from engines.composer.composer import CompositionParams, compose
+from engines.critic.metrics import evaluate
 
 CONS = {0, 3, 4, 7, 8, 9}
 EPS = 1e-6
@@ -97,8 +98,7 @@ def _violations(g, species):
 
 
 def _fifth_extra(mel, cps, contiguous):
-    """5a especie: colcheias por grau conjunto; nota sustentada consonante em cada tempo em que soa,
-    salvo retardo 2-3 depois da barra, resolvido por grau descendente numa consonancia."""
+    """5a especie: colcheias chegam e saem por grau conjunto."""
     errs = []
     for i, n in enumerate(cps):
         prev = cps[i - 1] if i and contiguous(cps[i - 1], n) else None
@@ -107,23 +107,48 @@ def _fifth_extra(mel, cps, contiguous):
             for o in (prev, nxt):
                 if o is not None and not 1 <= abs(o.pitch - n.pitch) <= 2:
                     errs.append(("colcheia_sem_grau_conjunto", n.start))
-        t = int(n.start) + 1.0
-        while t < _end(n) - EPS:
-            m = _sounding(mel, t)
-            iv = None if m is None else (m - n.pitch) % 12
-            if iv is not None and iv not in CONS:
-                crossed = int(n.start / 4.0) < int(t / 4.0 + EPS)  # passou por uma barra
-                ok = (crossed and iv in (1, 2) and nxt is not None and n.pitch - nxt.pitch in (1, 2)
-                      and (_sounding(mel, nxt.start) - nxt.pitch) % 12 in CONS)
-                if not ok:
-                    errs.append(("sustentada_dissonante", t, iv))
-            t += 1.0
     return errs
+
+
+def _held(g, species):
+    """Ataques da melodia sob notas sustentadas da contramelodia: (choques, total). Aceito:
+    consonancia; melodia em passagem/bordadura (chega e sai por grau de notas coladas); as duas
+    notas no acorde vigente; retardo 2-3 depois do tempo forte (4a/5a especie). Implementacao
+    propria (sem `attacks_between` nem `held_clash`)."""
+    tr = {t.role: t for t in g.tracks}
+    mel = sorted(tr["melody"].notes, key=lambda n: n.start)
+    strong = 4.0 if species == 5 else 2.0
+
+    def chord(t):
+        for c in g.chords:
+            if c.start <= t < c.start + c.duration:
+                return set(c.pitch_classes)
+        return set()
+
+    clashes = total = 0
+    for n in tr["counterpoint"].notes:
+        for i, m in enumerate(mel):
+            if not (n.start + 1e-9 < m.start < _end(n) - 1e-9):
+                continue
+            total += 1
+            a = mel[i - 1] if i else None
+            b = mel[i + 1] if i + 1 < len(mel) else None
+            glued_in = a is not None and abs(_end(a) - m.start) < 0.06
+            glued_out = b is not None and abs(_end(m) - b.start) < 0.06
+            step = (glued_in and glued_out and 1 <= abs(m.pitch - a.pitch) <= 2
+                    and 1 <= abs(b.pitch - m.pitch) <= 2)
+            iv = (m.pitch - n.pitch) % 12
+            pcs = chord(m.start)
+            crossed = species in (4, 5) and int(n.start / strong + 1e-9) < int(m.start / strong + 1e-9)
+            ok = m.pitch >= n.pitch and (iv in CONS or step or (crossed and iv in (1, 2))
+                                         or (n.pitch % 12 in pcs and m.pitch % 12 in pcs))
+            clashes += not ok
+    return clashes, total
 
 
 @pytest.mark.parametrize("species", [1, 2, 3, 4, 5])
 def test_countermelody_passes_independent_rules(species):
-    total = 0
+    total = clashes = points = 0
     for key, scale, mod in (("D", "minor", ("F", "major")), ("C", "major", None),
                             ("A", "harmonic_minor", ("E", "minor"))):
         for seed in range(5):
@@ -132,7 +157,13 @@ def test_countermelody_passes_independent_rules(species):
             errs, n = _violations(g, species)
             assert errs == [], (key, seed, errs[:5])
             total += n
+            c, h = _held(g, species)  # nota sustentada: duas implementacoes devem concordar
+            cm = evaluate(g)["counterpoint"]
+            assert (c, h) == (cm["held_clashes"], cm["held_points"]), (key, seed)
+            clashes += c
+            points += h
     assert total > 500
+    assert clashes / points < 0.12  # v0.18.0: 0,13-0,26 conforme a especie (medido)
 
 
 def test_independent_checker_catches_planted_errors():

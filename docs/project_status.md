@@ -1,5 +1,35 @@
 # Status do projeto
 
+## 2026-12-04 — v0.19.0: nota sustentada contra a melodia (espécies 1–5)
+- `pytest`: **253 passed**; `ruff`: limpo.
+- Métrica (`held_clashes`): ataques da melodia sob uma nota sustentada da contramelodia que chocam
+  com ela, aceitando consonância, passagem/bordadura da melodia (chega e sai por grau), dissonância
+  entre duas notas do acorde vigente e retardo 2-3 depois do tempo forte (4ª/5ª). Mesma métrica
+  aplicada à v0.18.0 num worktree temporário (40 composições por espécie, 4 tonalidades/modos × 10
+  seeds):
+
+  | Espécie | v0.18.0 | v0.19.0 |
+  |---|---|---|
+  | 1ª | 768/3174 (24 %) | 319/3143 (10 %) |
+  | 2ª | 419/1590 (26 %) | 124/1553 (8 %) |
+  | 3ª | 484/1955 (25 %) | 110/1811 (6 %) |
+  | 4ª | 439/2910 (15 %) | 88/2766 (3 %) |
+  | 5ª | 360/2741 (13 %) | 34/2848 (1 %) |
+
+- Por que não chega a zero: em algumas posições a melodia salta por várias notas fora do acorde
+  dentro do mesmo tempo e nenhuma altura evita o choque (1ª espécie: 142 de 2240 posições; 3ª: 27;
+  demais ≤ 1); nessas a regra é retirada. Segmentos resolvidos com a regra como custo (`held_soft`):
+  1ª 78/200, 2ª 90/200, 3ª 56/200, 4ª 62/200, 5ª 25/200. Finais encurtadas: 21, 25, 46, 25 e 63
+  de 200. Nenhum segmento sem solução e nenhum sem a regra.
+- Crítico: 0 violações das demais regras, consonância 1,0 nos ataques fortes e 0 paralelas com o
+  baixo nas 200 composições; o verificador independente e o Crítico contam os mesmos choques em
+  cada composição do teste.
+- Compatibilidade: exercícios estritos (5 espécies) e composições sem contraponto idênticos à
+  v0.18.0 (hash dos estritos e impressões digitais comparados). As contramelodias mudam; as duas
+  composições com contraponto da memória abrem pelos próprios arquivos.
+- Tempo: 0,03–0,07 s por composição nas espécies 1–4; 0,36 s na 5ª (era 0,22 s).
+- Limitações: a melodia é tratada como dada (o contraponto não a altera); a dissonância entre
+  notas do acorde é aceita sem olhar a resolução; não avaliado por ouvido.
 ## 2026-12-04 — v0.18.0: contraponto de 5ª espécie
 - `pytest`: **248 passed**; `ruff`: limpo.
 - Estrito: 480/480 cantus válidos (8 modos × 30 seeds × 2 lados), ~0,2 s por contraponto;

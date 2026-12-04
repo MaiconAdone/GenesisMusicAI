@@ -50,7 +50,9 @@ melodia em cada instante vem de `core/gmr/timeline.sounding_pitch` (v0.17.1); a 
 segmento recebe a última nota emitida (`prev`) e as paralelas com o baixo usam a sonoridade
 imediatamente anterior ao ataque. A 5ª espécie (`fifth.py`, v0.18) usa uma grade de colcheias e
 uma busca própria sincronizada por posição (ritmo + altura); exige consonância da nota sustentada
-em cada tempo. O Crítico reverifica com as mesmas regras; um verificador
+em cada tempo. Desde a v0.19 todas as espécies verificam a nota sustentada contra os ataques da
+melodia (`timeline.attacks_between` + `species.held_clash`), com degraus de relaxamento no
+compositor. O Crítico reverifica com as mesmas regras; um verificador
 independente (`tests/scientific/test_counterpoint_independent.py`) não importa os motores.
 
 ## v0.6: memória

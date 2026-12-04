@@ -24,6 +24,7 @@ import random
 from engines.counterpoint.species import (
     ALLOWED_LEAPS,
     CONSONANT,
+    HELD_COST,
     PERFECT,
     Violation,
     _candidates,
@@ -31,11 +32,12 @@ from engines.counterpoint.species import (
     _parallel_with_others,
     continues_from,
     harmonic_interval,
+    held_clash,
     motion,
 )
 from scientific_core.music_theory.scales import Scale
 
-ENGINE_VERSION = "0.2.0"  # v0.17.1: nota real da melodia, sonoridade antes do ataque, continuidade entre segmentos
+ENGINE_VERSION = "0.3.0"  # v0.19.0: nota sustentada x ataques da voz dada (held_clash)
 _MOTION_COST = {"contrary": 0.0, "oblique": 0.5, "similar": 1.0, "parallel": 1.2, "static": 2.0}
 
 
@@ -79,8 +81,10 @@ def _is_cambiata_leap(line, cp, k, per, above, chord_pcs) -> bool:
 
 
 def violations_at(line: list[int], cp: list[int], j: int, scale: Scale, per: int, above: bool = True,
-                  mode: str = "strict", chord_pcs: list[tuple[int, ...]] | None = None) -> list[Violation]:
-    """Regras que envolvem a posicao j, dado cp[:j+1] (a linha achatada inteira e conhecida)."""
+                  mode: str = "strict", chord_pcs: list[tuple[int, ...]] | None = None,
+                  inner: list | None = None) -> list[Violation]:
+    """Regras que envolvem a posicao j, dado cp[:j+1] (a linha achatada inteira e conhecida).
+    `inner[j]`: ataques da voz dada enquanto cp[j] soa."""
     total = len(line)
     strong = j % per == 0
     m = cp[j]
@@ -89,6 +93,8 @@ def violations_at(line: list[int], cp: list[int], j: int, scale: Scale, per: int
     v: list[Violation] = []
     if hi < lo:
         v.append(Violation(j, "voice_crossing"))
+    if inner is not None and held_clash(m, inner[j], above):
+        v.append(Violation(j, "held_dissonance"))
     if strong and iv not in CONSONANT:
         v.append(Violation(j, "dissonance", f"ic={iv}"))
     if mode == "strict" and abs(hi - lo) > 19:
@@ -138,14 +144,14 @@ def violations_at(line: list[int], cp: list[int], j: int, scale: Scale, per: int
 
 def check(cf: list[int], cp: list[int], scale: Scale, per: int, above: bool = True,
           mode: str = "strict", sub: list[list[int]] | None = None,
-          chord_pcs: list[tuple[int, ...]] | None = None) -> list[Violation]:
+          chord_pcs: list[tuple[int, ...]] | None = None, inner: list | None = None) -> list[Violation]:
     """Verifica um contraponto de `per` notas contra uma (len(cp) == per*(len(cf)-1)+1)."""
     line = flatten(cf, per, sub)
     if len(cp) != len(line):
         return [Violation(-1, "length", f"{len(cp)} != {len(line)}")]
     out: list[Violation] = []
     for j in range(len(line)):
-        out += violations_at(line, cp, j, scale, per, above, mode, chord_pcs)
+        out += violations_at(line, cp, j, scale, per, above, mode, chord_pcs, inner)
     return out
 
 
@@ -183,14 +189,15 @@ def beam_search(cf: list[int], scale: Scale, rng: random.Random, per: int, above
                 beam: int = 24,
                 avoid_parallels_with: list[list[int | None]] | None = None,
                 checker=None, coster=None,
-                prev: tuple[int, int | None] | None = None) -> list[int] | None:
+                prev: tuple[int, int | None] | None = None,
+                inner: list | None = None, held_soft: bool = False) -> list[int] | None:
     """Busca em feixe nota a nota sobre a linha achatada; desempate aleatorio por seed.
 
     `chord_pcs` e `avoid_parallels_with` sao indexados pela linha achatada. `checker(line, cp, j)`
     e `coster(line, cp, j, center)` substituem as regras/custo padrao (ex.: 4a especie)."""
     if checker is None:
         def checker(line_, cp_, j_):
-            return violations_at(line_, cp_, j_, scale, per, above, mode, chord_pcs)
+            return violations_at(line_, cp_, j_, scale, per, above, mode, chord_pcs, inner)
     if coster is None:
         def coster(line_, cp_, j_, center_):
             return _cost(line_, cp_, j_, per, above, center_, chord_pcs)
@@ -221,11 +228,16 @@ def beam_search(cf: list[int], scale: Scale, rng: random.Random, per: int, above
                 if j == 0 and not continues_from(prev, m, avoid_parallels_with):
                     continue
                 trial = seq + [m]
-                if checker(line, trial, j):
+                viol = checker(line, trial, j)
+                held = 0
+                if held_soft and viol:  # regra da nota sustentada como custo (`held_soft`)
+                    held = sum(v.rule == "held_dissonance" for v in viol)
+                    viol = [v for v in viol if v.rule != "held_dissonance"]
+                if viol:
                     continue
                 if j and avoid_parallels_with and _parallel_with_others(trial, j, avoid_parallels_with):
                     continue
-                nxt.append((cost + coster(line, trial, j, center), rng.random(), trial))
+                nxt.append((cost + coster(line, trial, j, center) + HELD_COST * held, rng.random(), trial))
         if not nxt:
             return None
         nxt.sort(key=lambda x: (x[0], x[1]))

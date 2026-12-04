@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.19.0 — 2026-12-04
+- Nota sustentada da contramelodia contra a melodia que se move sob ela (item 19), nas espécies
+  1–5. `core/gmr/timeline.attacks_between` lista os ataques da melodia enquanto a nota soa, marcando
+  passagem/bordadura da própria melodia; `species.held_clash` aceita consonância, nota tratada pela
+  melodia, dissonância entre notas do acorde (ex.: 4ª entre vozes superiores, 7ª do V7) e retardo
+  depois do tempo forte (4ª/5ª). Motores 0.3.0 (5ª: 0.2.0) com `inner=` e `held_soft=`.
+- Compositor: regra rígida; sem solução, a final é encurtada; depois a regra vira custo alto
+  (`held_soft`); posições em que nenhuma altura evita o choque ficam sem a regra (`held_relaxed`).
+  Nenhum segmento ficou sem a regra (`held_unchecked` = 0 em 1000 segmentos).
+- 5ª espécie lê a melodia por colcheia (antes por semínima).
+- Crítico: `held_clashes`/`held_points` (informativo). Verificador independente confere a mesma
+  contagem com implementação própria. Choques medidos (40 composições por espécie): 1ª 24 %→10 %,
+  2ª 26 %→8 %, 3ª 25 %→6 %, 4ª 15 %→3 %, 5ª 13 %→1 %. 253 testes.
+- Exercícios estritos e composições sem contraponto: saída idêntica à v0.18.0 (verificado).
 ## 0.18.0 — 2026-12-04
 - `engines/counterpoint/fifth.py`: contraponto de 5ª espécie (florido). Grade em colcheias; ritmo e
   alturas escolhidos juntos por uma busca em feixe sincronizada por posição. Mínimas, semínimas,

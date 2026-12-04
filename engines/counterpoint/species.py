@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from scientific_core.music_theory.scales import Scale
 
-ENGINE_VERSION = "0.2.0"  # v0.17.1: nota real da melodia, sonoridade antes do ataque, continuidade entre segmentos
+ENGINE_VERSION = "0.3.0"  # v0.19.0: nota sustentada x ataques da voz dada (held_clash)
 
 CONSONANT = {0, 3, 4, 7, 8, 9}  # classes intervalares harmonicas consonantes (mod 12)
 PERFECT = {0, 7}
@@ -51,9 +51,34 @@ def _leading_tone(scale: Scale) -> int:
 
 # ------------------------------------------------------------------ verificacao
 
+HELD_COST = 20.0  # custo de um choque com a voz dada quando a regra e branda (`held_soft`)
+
+
+def held_clash(m: int, events, above: bool = True, allow: frozenset | set = frozenset(),
+               skip_start: bool = False) -> bool:
+    """A nota sustentada `m` choca com algum ataque da voz dada enquanto soa?
+
+    `events`: (altura, tratada, acorde, deslocamento) de `core.gmr.timeline.attacks_between`.
+    Aceitos: consonancia; intervalo em `allow` (retardo); nota da voz dada tratada por ela mesma
+    (passagem/bordadura por grau conjunto); as duas notas no acorde vigente (dissonancia do proprio
+    acorde, ex.: 4a entre vozes superiores, 7a do V7). Cruzamento nunca."""
+    for x, treated, pcs, off in events:
+        if skip_start and off <= 1e-9:
+            continue
+        hi, lo = (m, x) if above else (x, m)
+        if hi < lo:
+            return True
+        iv = harmonic_interval(hi, lo)
+        if iv in CONSONANT or iv in allow or treated or (pcs and m % 12 in pcs and x % 12 in pcs):
+            continue
+        return True
+    return False
+
+
 def check_pair(cf: list[int], cp: list[int], scale: Scale, above: bool = True,
-               mode: str = "strict") -> list[Violation]:
-    """Verifica um contraponto de 1a especie. Retorna lista de violacoes (vazia = valido)."""
+               mode: str = "strict", inner: list | None = None) -> list[Violation]:
+    """Verifica um contraponto de 1a especie. Retorna lista de violacoes (vazia = valido).
+    `inner[i]`: ataques da voz dada enquanto cp[i] soa (contramelodia contra melodia real)."""
     if len(cf) != len(cp):
         return [Violation(-1, "length", f"{len(cf)} != {len(cp)}")]
     v: list[Violation] = []
@@ -64,6 +89,8 @@ def check_pair(cf: list[int], cp: list[int], scale: Scale, above: bool = True,
         iv = harmonic_interval(hi[i], lo[i])
         if hi[i] < lo[i]:
             v.append(Violation(i, "voice_crossing"))
+        if inner is not None and held_clash(cp[i], inner[i], above):
+            v.append(Violation(i, "held_dissonance"))
         if iv not in CONSONANT:
             v.append(Violation(i, "dissonance", f"ic={iv}"))
         if mode != "free" and abs(hi[i] - lo[i]) > 19:  # no modo free o espacamento e custo
@@ -145,7 +172,8 @@ def beam_counterpoint(cf: list[int], scale: Scale, rng: random.Random, above: bo
                       chord_pcs: list[tuple[int, ...]] | None = None, beam: int = 24,
                       fixed_first: int | None = None,
                       avoid_parallels_with: list[list[int | None]] | None = None,
-                      prev: tuple[int, int | None] | None = None) -> list[int] | None:
+                      prev: tuple[int, int | None] | None = None,
+                      inner: list | None = None, held_soft: bool = False) -> list[int] | None:
     """Busca em feixe: expande cada estado com notas que nao violam regras locais e mantem os
     `beam` melhores por custo (com desempate aleatorio deterministico por seed).
 
@@ -172,12 +200,15 @@ def beam_counterpoint(cf: list[int], scale: Scale, rng: random.Random, above: bo
                     continue
                 if i == 0 and not continues_from(prev, m, avoid_parallels_with):
                     continue
+                clash = inner is not None and held_clash(m, inner[i], above)
+                if clash and not held_soft:
+                    continue
                 trial = seq + [m]
                 viol = _local_violations(cf[: i + 1], trial, scale, above, mode, i == n - 1, i, n)
                 if viol or (i and avoid_parallels_with and
                             _parallel_with_others(trial, i, avoid_parallels_with)):
                     continue
-                c = cost + _step_cost(cf, trial, i, above, mode, center, chord_pcs)
+                c = cost + _step_cost(cf, trial, i, above, mode, center, chord_pcs) + HELD_COST * clash
                 nxt.append((c, rng.random(), trial))
         if not nxt:
             return None

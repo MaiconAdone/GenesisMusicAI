@@ -10,7 +10,7 @@ import math
 from collections import Counter
 
 from core.gmr.schema import GMR
-from core.gmr.timeline import sounding_pitch
+from core.gmr.timeline import attacks_between, sounding_pitch
 from engines.counterpoint import fifth as cpt5
 from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import fourth as cpt4
@@ -175,15 +175,13 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
             if last % cpt5.PER or len(cf) < 2 or any(x is None for x in cf):
                 violations += 1
                 continue
-            sub = [[m if (w := sounding(mel, s0 + 4.0 * i + k)) is None else w for k in (1.0, 2.0, 3.0)]
+            sub = [[m if (w := sounding(mel, s0 + 4.0 * i + 0.5 * k)) is None else w for k in range(1, 8)]
                    for i, m in enumerate(cf[:-1])]
             grid = cpt5.flatten(cf, sub)
             pcs = [chord_at(s0 + 0.5 * j) for j in range(len(grid))]
-            fin = seg[-1]  # a final pode ter sido encurtada: vale a melodia enquanto ela soa
-            tail = [w for k in (1.0, 2.0, 3.0) if k < fin.duration / 0.95 - 1e-6
-                    and (w := sounding(mel, fin.start + k)) is not None]
+            # regra da nota sustentada medida a parte (`held_clashes`): aqui so as demais regras
             violations += len(cpt5.check(cf, notes5, scale, above=False, mode="free", sub=sub,
-                                         chord_pcs=pcs, tail=tail))
+                                         chord_pcs=pcs, inner=[[] for _ in grid]))
             n_susp += cpt5.suspensions(grid, notes5, False, pcs)
             for k, v in cpt5.rhythm_profile(notes5).items():
                 rhythm[k] += v
@@ -246,7 +244,9 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
                 iv0, iv1 = (cp[i - 1] - b0) % 12, (cp[i] - b1) % 12
                 if iv0 == iv1 and iv1 in cpt.PERFECT and (cp[i] - cp[i - 1]) * (b1 - b0) > 0:
                     bass_par += 1
+    held_clashes, held_points = _held_clashes(cps, mel, species, chord_at)
     out = {"notes": len(cps), "segments": len(segs), "violations": violations,
+           "held_clashes": held_clashes, "held_points": held_points,
             "consonance_ratio": round(consonant / max(1, total), 4),
             "contrary_motion_ratio": round(contrary / max(1, moves), 4),
             "parallel_perfects_with_bass": bass_par,
@@ -262,6 +262,24 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
             out.update(weak_dissonances={"passing": kinds["passing"], "neighbor": kinds["neighbor"]},
                        suspensions=n_susp, rhythm=rhythm)
     return out
+
+
+def _held_clashes(cps, mel, species: int, chord_at) -> tuple[int, int]:
+    """Ataques da melodia sob notas sustentadas da contramelodia e quantos chocam com ela
+    (`species.held_clash`: aceita consonancia, passagem/bordadura da melodia e dissonancia entre
+    notas do acorde; na 4a/5a especie, o retardo depois do tempo forte). Informativo: onde nenhuma
+    altura evita o choque o compositor relaxa a regra (relatorio `held_relaxed`/`held_soft`)."""
+    strong = 4.0 if species == 5 else 2.0
+    susp = cpt4.SUSPENSIONS_BELOW
+    clashes = points = 0
+    for n in cps:
+        end = n.start + n.duration / 0.95
+        for ev in attacks_between(mel, n.start, end, chord_at):
+            points += 1
+            t = n.start + ev[3]
+            crossed = species in (4, 5) and int(n.start / strong + 1e-9) < int(t / strong + 1e-9)
+            clashes += cpt.held_clash(int(n.pitch), [ev], above=False, allow=susp if crossed else ())
+    return clashes, points
 
 
 def _modulation_evidence(g: GMR) -> dict:

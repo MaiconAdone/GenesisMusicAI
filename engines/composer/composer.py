@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
-from core.gmr.timeline import sounding_pitch
+from core.gmr.timeline import attacks_between, sounding_pitch
 from engines.counterpoint import fifth as cpt5
 from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import fourth as cpt4
@@ -360,6 +360,9 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
     def chord_pcs(t: float) -> tuple[int, ...]:
         return next((tuple(c.pitch_classes) for c in chords if c.start <= t < c.start + c.duration), ())
 
+    def attacks(t0: float, t1: float, include_start: bool = False) -> list:
+        return attacks_between(melody, t0, t1, chord_pcs, include_start)
+
     def scale_at(t: float) -> Scale:
         r = next(r for r in regions if r.start_bar * 4 <= t < (r.start_bar + r.bars) * 4)
         return Scale(r.tonic, r.scale)
@@ -378,49 +381,97 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
                     prev = (int(out[-1].pitch), None)  # baixo anterior: 1o par da linha do baixo
                 if species == 5:
                     out += _solve_segment_fifth(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high,
-                                                s.tension, report, sounding, bass, prev=prev)
+                                                s.tension, report, sounding, bass, attacks, prev=prev)
                 elif per > 1:
                     out += _solve_segment_florid(seg, per, step, scale_at(seg[0][0]), chord_pcs, rng,
-                                                 low, high, s.tension, report, sounding, bass,
+                                                 low, high, s.tension, report, sounding, bass, attacks,
                                                  syncopated=species == 4, prev=prev)
                 else:
                     bass_line = [(sounding(tt - 0.25, bass), sounding(tt, bass)) for tt, _ in seg]
                     out += _solve_segment(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high,
-                                          s.tension, report, bass_line, prev=prev)
+                                          s.tension, report, bass_line, attacks, prev=prev)
                 seg = []
             t += step
     return out, report
 
 
-def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_line,
+def _held_search(run, inner: list) -> tuple[list | None, str | None]:
+    """Busca com a regra da nota sustentada (`inner`): 1o inteira; depois sem exigir a final
+    sustentada (ela sera encurtada); por ultimo sem a regra (segmento marcado no relatorio)."""
+    no_final = inner[:-1] + [[]]
+    for inn, soft, label, tries in ((inner, False, "full", ((24, 0), (96, 0))),
+                                    (no_final, False, "final_cut", ((24, 0), (96, 0))),
+                                    (no_final, True, "soft", ((24, 0), (96, 0), (400, 7))),
+                                    (None, False, "unchecked", ((24, 0), (96, 0), (400, 7)))):
+        for beam, widen in tries:
+            cp = run(beam, widen, inn, soft)
+            if cp is not None:
+                return cp, label
+    return None, None
+
+
+def _relax(inner: list, lo: int, hi: int, report: dict, attack=None) -> list:
+    """Posicoes em que nenhuma altura do ambito evita choque com os ataques da melodia (ex.: varias
+    notas fora do acorde por salto num mesmo tempo) ficam sem a regra; contadas em `held_relaxed`."""
+    out = []
+    for j, ev in enumerate(inner):
+        ok = any(not cpt.held_clash(m, ev, above=False) and (attack is None or attack(j, m))
+                 for m in range(lo, hi + 1))
+        out.append(ev if ok else [])
+        report["held_relaxed"] = report.get("held_relaxed", 0) + (not ok)
+    return out
+
+
+def _final_beats(m: int, events: list, full: float) -> float:
+    """Duracao da final: ate o primeiro ataque da melodia que choque com ela (ou inteira)."""
+    for e in events:
+        if cpt.held_clash(m, [e], above=False):
+            return e[3]
+    return full
+
+
+def _account(report: dict, label: str, final: float, full: float) -> None:
+    report["shortened_finals"] = report.get("shortened_finals", 0) + (final < full - 1e-9)
+    report["held_unchecked"] = report.get("held_unchecked", 0) + (label == "unchecked")
+    report["held_soft"] = report.get("held_soft", 0) + (label == "soft")
+
+
+def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_line, attacks,
                    prev=None) -> list[Note]:
     if len(seg) < 2:
         return []
     report["segments"] += 1
     cf = [m for _, m in seg]
     pcs = [chord_pcs(t) for t, _ in seg]
+    inner = [attacks(t, t + 2.0) for t, _ in seg]  # a melodia se move enquanto a minima soa
     # alcance: abaixo da nota mais grave da melodia e a no maximo 2 oitavas da mais aguda
     hi_lim = min(high, min(cf) - 3)
     lo_lim = max(low, max(cf) - 24)
     if hi_lim - lo_lim < 7:
         lo_lim = hi_lim - 7
-    cp = None
-    for beam, widen in ((24, 0), (96, 0), (400, 7)):  # tentativas progressivamente mais amplas
-        cp = cpt.beam_counterpoint(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
-                                   high=hi_lim, chord_pcs=pcs, beam=beam,
-                                   avoid_parallels_with=[bass_line], prev=prev)
-        if cp is not None:
-            break
+    inner = _relax(inner, lo_lim - 7, hi_lim, report,
+                   lambda j, m: cpt.harmonic_interval(cf[j], m) in cpt.CONSONANT)
+
+    def run(beam, widen, inn, soft):
+        return cpt.beam_counterpoint(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
+                                     high=hi_lim, chord_pcs=pcs, beam=beam,
+                                     avoid_parallels_with=[bass_line], prev=prev, inner=inn,
+                                     held_soft=soft)
+
+    cp, label = _held_search(run, inner)
     if cp is None:
         return []
+    final = _final_beats(cp[-1], inner[-1], 2.0) if label != "unchecked" else 2.0
+    _account(report, label, final, 2.0)
     report["solved"] += 1
     report["points"] += len(cp)
     vel = int(50 + 40 * tension)
-    return [_note(m, t, 2.0 * 0.95, vel) for (t, _), m in zip(seg, cp)]
+    return [_note(m, t, (final if i == len(cp) - 1 else 2.0) * 0.95, vel)
+            for i, ((t, _), m) in enumerate(zip(seg, cp))]
 
 
 def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tension, report, sounding,
-                          bass, syncopated: bool = False, prev=None) -> list[Note]:
+                          bass, attacks, syncopated: bool = False, prev=None) -> list[Note]:
     """Especies 2/3/4: `per` posicoes de step/per tempos a partir de cada ponto, exceto o ultimo (que
     dura o ponto inteiro). Na 4a especie (`syncopated`) a nota do tempo forte ligada ao ataque fraco
     anterior vira uma so nota (ligadura)."""
@@ -438,28 +489,33 @@ def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tens
     line = cpt_florid.flatten(cf, per, sub)
     pcs = [chord_pcs(t) for t in times]
     bass_line = [(sounding(t - 0.25, bass), sounding(t, bass)) for t in times]
+    inner = [attacks(t, t + dt) for t in times[:-1]] + [attacks(times[-1], times[-1] + step)]
     hi_lim = min(high, min(line) - 3)
     lo_lim = max(low, max(line) - 24)
     if hi_lim - lo_lim < 7:
         lo_lim = hi_lim - 7
-    cp = None
-    for beam, widen in ((24, 0), (96, 0), (400, 7)):
+    inner = _relax(inner, lo_lim - 7, hi_lim, report)
+
+    def run(beam, widen, inn, soft):
         if syncopated:
-            cp = cpt4.beam_fourth_species(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
-                                          high=hi_lim, cf_weak=[w[0] for w in sub], chord_pcs=pcs,
-                                          beam=beam, avoid_parallels_with=[bass_line], prev=prev)
-        else:
-            cp = cpt_florid.beam_search(cf, scale, rng, per, above=False, mode="free",
-                                        low=lo_lim - widen, high=hi_lim, sub=sub, chord_pcs=pcs,
-                                        beam=beam, avoid_parallels_with=[bass_line], prev=prev)
-        if cp is not None:
-            break
+            return cpt4.beam_fourth_species(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
+                                            high=hi_lim, cf_weak=[w[0] for w in sub], chord_pcs=pcs,
+                                            beam=beam, avoid_parallels_with=[bass_line], prev=prev,
+                                            inner=inn, held_soft=soft)
+        return cpt_florid.beam_search(cf, scale, rng, per, above=False, mode="free",
+                                      low=lo_lim - widen, high=hi_lim, sub=sub, chord_pcs=pcs,
+                                      beam=beam, avoid_parallels_with=[bass_line], prev=prev, inner=inn,
+                                     held_soft=soft)
+
+    cp, label = _held_search(run, inner)
     if cp is None:
         return []
+    final = _final_beats(cp[-1], inner[-1], step) if label != "unchecked" else step
+    _account(report, label, final, step)
     report["solved"] += 1
     report["points"] += len(cp)
     vel = int(50 + 40 * tension)
-    durs = [dt] * (len(cp) - 1) + [step]
+    durs = [dt] * (len(cp) - 1) + [final]
     if syncopated:
         report["suspensions"] = report.get("suspensions", 0) + cpt4.suspensions(
             cf, cp, above=False, cf_weak=[w[0] for w in sub], chord_pcs=pcs)
@@ -475,48 +531,37 @@ def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tens
             for i, (t, m, d) in enumerate(zip(times, cp, durs))]
 
 
-def _solve_segment_fifth(seg, scale, chord_pcs, rng, low, high, tension, report, sounding, bass,
+def _solve_segment_fifth(seg, scale, chord_pcs, rng, low, high, tension, report, sounding, bass, attacks,
                          prev=None) -> list[Note]:
-    """5a especie: grade de colcheias por compasso (cantus = melodia no tempo 1; voz dada nos tempos
-    2-4 = nota da melodia que soa ali); ritmo e alturas escolhidos juntos pela busca."""
+    """5a especie: grade de colcheias por compasso (cantus = melodia no tempo 1; voz dada em cada
+    colcheia = nota da melodia que soa ali); ritmo e alturas escolhidos juntos pela busca."""
     if len(seg) < 2:
         return []
     report["segments"] += 1
     cf = [m for _, m in seg]
     t0 = seg[0][0]
-    sub = [[m if (w := sounding(t + k)) is None else w for k in (1.0, 2.0, 3.0)] for t, m in seg[:-1]]
+    sub = [[m if (w := sounding(t + k * 0.5)) is None else w for k in range(1, 8)] for t, m in seg[:-1]]
     line = cpt5.flatten(cf, sub)
-    tail = [w for k in (1.0, 2.0, 3.0) if (w := sounding(seg[-1][0] + k)) is not None]
     times = [t0 + j * 0.5 for j in range(len(line))]
     pcs = [chord_pcs(t) for t in times]
     bass_line = [(sounding(t - 0.25, bass), sounding(t, bass)) for t in times]
+    inner = [attacks(t, t + 0.5, True) for t in times[:-1]] + [attacks(times[-1], times[-1] + 4.0)]
     hi_lim = min(high, min(line) - 3)
     lo_lim = max(low, max(line) - 24)
     if hi_lim - lo_lim < 7:
         lo_lim = hi_lim - 7
-    cp = None
-    # 1o: final consonante com a melodia durante o compasso inteiro; senao, final encurtada ate antes
-    # da primeira dissonancia (nunca nota sustentada dissonante)
-    tail_ok = any(all(w >= m and cpt.harmonic_interval(w, m) in cpt.CONSONANT for w in [cf[-1], *tail])
-                  for m in range(lo_lim - 7, hi_lim + 1))
-    for use_tail, beam, widen in ((True, 24, 0), (True, 96, 0), (False, 24, 0), (False, 96, 0),
-                                  (False, 400, 7)):
-        if use_tail and not tail_ok:
-            continue
-        cp = cpt5.beam_search(cf, scale, rng, above=False, mode="free", low=lo_lim - widen, high=hi_lim,
-                              sub=sub, chord_pcs=pcs, beam=beam, avoid_parallels_with=[bass_line],
-                              prev=prev, tail=tail if use_tail else None)
-        if cp is not None:
-            break
+
+    def run(beam, widen, inn, soft):
+        return cpt5.beam_search(cf, scale, rng, above=False, mode="free", low=lo_lim - widen, high=hi_lim,
+                                sub=sub, chord_pcs=pcs, beam=beam, avoid_parallels_with=[bass_line],
+                                prev=prev, inner=inn,
+                                     held_soft=soft)
+
+    cp, label = _held_search(run, inner)
     if cp is None:
         return []
-    final_beats = 1
-    for k in (1.0, 2.0, 3.0):
-        w = sounding(seg[-1][0] + k)
-        if w is not None and (w < cp[-1][2] or cpt.harmonic_interval(w, cp[-1][2]) not in cpt.CONSONANT):
-            break
-        final_beats += 1
-    report["shortened_finals"] = report.get("shortened_finals", 0) + (final_beats < 4)
+    final = _final_beats(cp[-1][2], inner[-1], 4.0) if label != "unchecked" else 4.0
+    _account(report, label, final, 4.0)
     report["solved"] += 1
     report["points"] += len(cp)
     report["suspensions"] = report.get("suspensions", 0) + cpt5.suspensions(line, cp, False, pcs)
@@ -525,7 +570,7 @@ def _solve_segment_fifth(seg, scale, chord_pcs, rng, low, high, tension, report,
         rhythm[k] += v
     vel = int(50 + 40 * tension)
     last = len(line) - 1
-    return [_note(m, t0 + pos * 0.5, (final_beats if pos == last else d * 0.5) * 0.95,
+    return [_note(m, t0 + pos * 0.5, (final if pos == last else d * 0.5) * 0.95,
                   vel - (0 if pos % cpt5.PER == 0 else 6)) for pos, d, m in cp]
 
 
