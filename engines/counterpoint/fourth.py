@@ -34,7 +34,7 @@ from engines.counterpoint.species import (
 )
 from scientific_core.music_theory.scales import Scale
 
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"  # v0.17.1: nota real da melodia, sonoridade antes do ataque, continuidade entre segmentos
 PER = 2
 SUSPENSIONS_ABOVE = {10, 11, 5, 1, 2}  # 7-6, 4-3, 9-8 (classe do intervalo no tempo forte)
 SUSPENSIONS_BELOW = {1, 2}  # 2-3 (e 9-10)
@@ -173,7 +173,8 @@ def beam_fourth_species(cf: list[int], scale: Scale, rng: random.Random, above: 
                         mode: str = "strict", low: int | None = None, high: int | None = None,
                         cf_weak: list[int] | None = None,
                         chord_pcs: list[tuple[int, ...]] | None = None, beam: int = 24,
-                        avoid_parallels_with: list[list[int | None]] | None = None) -> list[int] | None:
+                        avoid_parallels_with: list[list[int | None]] | None = None,
+                        prev: tuple[int, int | None] | None = None) -> list[int] | None:
     sub = None if cf_weak is None else [[w] for w in cf_weak]
 
     def checker(line, cp, j):
@@ -183,7 +184,7 @@ def beam_fourth_species(cf: list[int], scale: Scale, rng: random.Random, above: 
         return _cost(line, cp, j, above, center, chord_pcs)
 
     return florid.beam_search(cf, scale, rng, PER, above, mode, low, high, sub, chord_pcs, beam,
-                              avoid_parallels_with, checker=checker, coster=coster)
+                              avoid_parallels_with, checker=checker, coster=coster, prev=prev)
 
 
 def strict_fourth_species(cf: list[int], scale: Scale, rng: random.Random, above: bool = True,

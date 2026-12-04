@@ -10,6 +10,7 @@ import math
 from collections import Counter
 
 from core.gmr.schema import GMR
+from core.gmr.timeline import sounding_pitch
 from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import fourth as cpt4
 from engines.counterpoint import species as cpt
@@ -131,7 +132,7 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
         return None
 
     def sounding(notes, t):
-        return next((int(n.pitch) for n in notes if n.start <= t + 1e-9 < n.start + n.duration + 0.06), None)
+        return sounding_pitch(notes, t)
 
     def chord_at(t):
         return next((tuple(c.pitch_classes) for c in g.chords if c.start <= t < c.start + c.duration), ())
@@ -155,6 +156,11 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
     violations, consonant, total, contrary, moves, bass_par = 0, 0, 0, 0, 0, 0
     kinds = {"passing": 0, "neighbor": 0, "cambiata": 0}
     n_susp, n_tied, n_slots = 0, 0, 0
+    for a, b in itertools.pairwise(segs):  # segmentos colados (fronteira de secao): a linha continua
+        last, first = a[-1], b[0]
+        if abs(last.start + last.duration / 0.95 - first.start) < 1e-6:
+            pre = (sounding(bass, first.start - 0.25), sounding(bass, first.start))
+            violations += not cpt.continues_from((int(last.pitch), None), int(first.pitch), [[pre]])
     for seg in segs:
         if species == 4:  # grade de posicoes (uma por tempo) com a nota que soa em cada uma
             t_end = seg[-1].start
@@ -200,7 +206,8 @@ def _counterpoint_metrics(g: GMR, mel) -> dict | None:
                 moves += 1
                 contrary += cpt.motion(line[h], line[i], cp[h], cp[i]) == "contrary"
         for i in range(1, len(cp)):
-            b0, b1 = sounding(bass, times[i - 1]), sounding(bass, times[i])
+            # sonoridade logo antes do ataque (cp[i-1] ainda soa) -> sonoridade do ataque
+            b0, b1 = sounding(bass, max(times[i - 1], times[i] - 0.25)), sounding(bass, times[i])
             if b0 is not None and b1 is not None:
                 iv0, iv1 = (cp[i - 1] - b0) % 12, (cp[i] - b1) % 12
                 if iv0 == iv1 and iv1 in cpt.PERFECT and (cp[i] - cp[i - 1]) * (b1 - b0) > 0:

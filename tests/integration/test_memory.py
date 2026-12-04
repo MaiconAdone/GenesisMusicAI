@@ -1,4 +1,4 @@
-﻿import json
+import json
 import sqlite3
 import subprocess
 import sys
@@ -134,3 +134,27 @@ def test_cli_end_to_end(tmp_path):
     assert shown["evaluations"][0]["overall"] == 3
     prefs = json.loads(run("scripts/memory.py", "--db", str(db), "prefs").stdout)
     assert prefs["evaluations"] == 1
+
+def test_cli_does_not_overwrite_other_composition(tmp_path):
+    """Dois pedidos diferentes com o mesmo tom/seed iam para a mesma pasta e o segundo apagava os
+    arquivos do primeiro (achado da auditoria de 2026-12-04)."""
+    db, out = tmp_path / "c.db", tmp_path / "o"
+
+    def run(prompt):
+        r = subprocess.run([sys.executable, "scripts/compose.py", "--prompt", prompt, "--formats",
+                            "musicxml", "--no-wav", "--out", str(out), "--db", str(db)],
+                           cwd=ROOT, capture_output=True, text=True, check=False)
+        assert r.returncode == 0, r.stderr
+
+    run("Peça em Ré menor")
+    run("Peça em Ré menor com contramelodia e modulação para Fá maior")
+    mem = GenesisMemory(db)
+    recs = [mem.get_composition(c["id"]) for c in mem.list_compositions()]
+    assert len(recs) == 2
+    gmr_paths = [next(p for p in r["files"].values() if p.endswith(".gmr.json")) for r in recs]
+    assert len(set(gmr_paths)) == 2
+    for r, p in zip(recs, gmr_paths):
+        assert json.loads(Path(p).read_text(encoding="utf-8"))["id"] == r["id"]
+    # mesma composicao de novo: reaproveita a propria pasta (sem criar uma terceira)
+    run("Peça em Ré menor")
+    assert len({p.parent for p in out.rglob("*.gmr.json")}) == 2

@@ -50,6 +50,8 @@ Saída: `outputs/compositions/<key>_<scale>_seed<N>/` com `.mid`, `.wav`, `.gmr.
 | `engines/critic` | métricas objetivas, pontuação configurável (`score.py`) e validação contra notas humanas (`validation.py`, `scripts/critic_validation.py`) |
 | `core/reasoning/nl_parser.py` | linguagem natural (PT/EN) → parâmetros de composição |
 | `core/memory` | memória SQLite: composições, avaliações humanas, experimentos, preferências agregadas |
+| `core/evaluation` | sessões A/B cegas (`blind_ab.py`): pares, ordem sorteada, chave só no servidor, teste do sinal |
+| `api/server.py` | API FastAPI local (127.0.0.1) do Genesis Studio (`studio/`, `scripts/studio.ps1`) |
 | `core/data` | leitor do POP909 (MIT): acordes, tonalidades, melodia; split por canção |
 | `engines/probabilistic` | Markov aprendido (Lidstone), tokenização, `scripts/train_markov.py`; `--harmony-model pop909` |
 | `engines/neural` | Genesis Rhythm v1/v2: Transformer causal de ritmo (PyTorch), condicionado em métrica e harmonia; `scripts/train_rhythm.py`, A/B cego em `scripts/ab_rhythm.py` |

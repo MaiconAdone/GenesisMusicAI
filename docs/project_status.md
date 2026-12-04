@@ -1,5 +1,30 @@
 # Status do projeto
 
+## 2026-12-04 — v0.17.1: auditoria e correções
+- `pytest`: **233 passed**; `ruff`: limpo.
+- Auditoria de tudo até a v0.17.0. Conferido sem problema: nada indevido no Git, determinismo com
+  PYTHONHASHSEED diferente, aleatoriedade isolada, contagens históricas de testes (89, 118, 147,
+  168 reproduzidas em worktree), ρ = −0,845 (p = 0,068) reproduzido, licença do POP909, sem módulos
+  vazios, caminhos da API seguros.
+- **Correção de afirmação anterior:** "consonância 100%" da contramelodia (v0.4–v0.17) era medida
+  contra a nota errada da melodia (a anterior, em 68 % dos ataques). Medida contra a nota que soa,
+  a consonância nos ataques fortes era 0,58–0,80. Depois da correção: verificador independente com
+  0 erros em 60 composições por espécie (1ª–4ª, 3 tonalidades com modulação × 5 seeds); varredura
+  de 160 composições (4 espécies × 4 tonalidades × 10 seeds): 0 violações no Crítico, 0 segmentos
+  sem solução.
+- **Correção de hipótese anterior:** as 3 impressões digitais divergentes (bfc0c3a95248,
+  a93edef64c6c, 5545858a6ee2) não vinham de reparo do Brain, e sim de parâmetros acrescentados
+  depois (rhythm_*, harmony_model) e, na a93edef64c6c, de arquivo sobrescrito por outra composição.
+  Agora as 11 composições da memória abrem com id correto e verificadas (conferido numa cópia do
+  banco).
+- Ids: seed 42 em Ré, Lá, 140 bpm ou com contraponto davam o mesmo id (`ea55dcfd92c0`); a memória
+  substituía o registro em silêncio. Sem perda real: as 6 avaliações foram feitas depois da última
+  substituição de cada registro.
+- Dados reais: backup `outputs/backups/genesis_2026-12-04_pre_restore.db`; só `files_json` e
+  `updated_at` da a93edef64c6c foram alterados.
+- Saída das contramelodias muda (correção); sem contraponto, idêntica. COMPOSER_VERSION mantida
+  (0.4.0): a mudança fica registrada nas versões dos motores de contraponto (0.2.0) gravadas na
+  proveniência.
 ## 2026-12-04 — v0.17.0: contraponto de 4ª espécie
 - `pytest`: **226 passed**; `ruff`: limpo.
 - Estrito: 480/480 cantus válidos (8 modos × 30 seeds × 2 lados), 85 % das síncopas ligadas,
@@ -40,7 +65,8 @@
   19 notas de passagem, movimento contrário 0,55 (gravada na memória como composição comum, sem
   avaliação: `c5a40687e9cc`).
 - Compatibilidade: composições da memória real regeneram com o mesmo id e impressão digital que
-  antes (3 com impressão divergente já divergiam na v0.14.0 — não é efeito desta mudança).
+  antes (3 com impressão divergente já divergiam na v0.14.0 — não é efeito desta mudança; causa
+identificada na v0.17.1: parâmetros acrescentados depois e um arquivo sobrescrito).
 - Limitações: 2ª espécie só na contramelodia (abaixo da melodia); a cadência estrita em modos
   menores usa o 6º grau elevado (menor melódica); paralelas entre tempos fortes são sempre
   proibidas (mesmo com salto de 4ª+ no fraco, que a regra clássica às vezes tolera); não avaliado
@@ -214,7 +240,8 @@
 - Contraponto estrito: 640/640 casos válidos (8 escalas × 40 seeds × acima/abaixo, cantus de 8–14
   notas) — 0 violações no verificador completo; ~9 ms por contraponto.
 - Contramelodia no compositor: 200/200 composições (5 tonalidades/modos × 40 seeds, com e sem
-  modulação) com 0 violações, consonância 100%, 0 paralelas perfeitas com o baixo; movimento
+  modulação) com 0 violações, consonância 100% (medida errada, contra a nota anterior da melodia;
+  real 0,58–0,80 — corrigido na v0.17.1), 0 paralelas perfeitas com o baixo; movimento
   contrário médio 0,46; +~0,03 s por composição.
 - Exemplo §23 + "contraponto" e clarinete (`outputs/compositions/prompt_D_minor_seed42/`): 4 faixas
   (Piano, Strings, Cello, Clarinet), 168 notas de contramelodia em 5 segmentos, todas as restrições

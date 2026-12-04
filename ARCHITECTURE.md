@@ -43,6 +43,13 @@ V7 secundários/SubV7. Regiões tonais registradas em `GMR.key_regions` e usadas
 Após melodia/harmonia/baixo, `_countermelody` amostra a melodia a cada 2 tempos, divide em segmentos
 por seção e resolve cada um com `counterpoint.beam_counterpoint` (modo free, abaixo da melodia,
 custo menor para notas do acorde, paralelas com o baixo proibidas). Faixa `role="counterpoint"`.
+Espécies 2–4 (v0.15–v0.17): `florid.py` é o motor genérico de `per` notas contra uma (2ª: per=2;
+3ª: per=4 por compasso, com passagem, bordadura e cambiata); `second.py` é interface sobre ele;
+`fourth.py` usa o mesmo `beam_search` com regras/custo plugáveis (síncopas, retardos). A nota da
+melodia em cada instante vem de `core/gmr/timeline.sounding_pitch` (v0.17.1); a busca de cada
+segmento recebe a última nota emitida (`prev`) e as paralelas com o baixo usam a sonoridade
+imediatamente anterior ao ataque. O Crítico reverifica com as mesmas regras; um verificador
+independente (`tests/scientific/test_counterpoint_independent.py`) não importa os motores.
 
 ## v0.6: memória
 `core/memory/store.py` (SQLite) fica fora do pipeline de geração: `scripts/compose.py` registra a
@@ -76,9 +83,16 @@ manifesto (`compose.py --brain`) e para `GMR.constraints["brain"]`.
 ## v0.13: Genesis Studio
 `api/server.py` (`create_app(db_path, out_dir)`) é uma camada fina sobre composer, Brain, Crítico,
 síntese e memória; não contém lógica musical. Abrir composição: cache → `.gmr.json` gravado →
-regeneração por `params_from_dict` (id e impressão digital conferidos). Áudio: MP3 da síntese
+regeneração por `params_from_dict` (id e impressão digital conferidos; arquivo com id de
+outra composição é ignorado; impressão só sobre os parâmetros gravados no registro). Áudio: MP3 da síntese
 própria em `outputs/studio/<id>/`, gerado sob demanda. `studio/` (React + TS + Vite) só fala com a
 API; em desenvolvimento o Vite faz proxy de `/api` para `:8765`.
+
+## v0.14: A/B cego
+`core/evaluation/blind_ab.py` sorteia pares e a ordem A/B com `random.Random(seed)`; a chave fica só
+no servidor (tabela `ab_sessions`, schema 2 da memória) e as peças só são reveladas após o último par.
+A preferência é analisada pelo teste do sinal exato; `critic_validation.py --tag ab_blind` usa só
+essas avaliações.
 
 ## GMR (v0.2.0 adiciona `key_regions`)
 `core/gmr/schema.py`: GMR{id, seed, key, scale, tuning, bpm, time_signature, sections[], chords[],

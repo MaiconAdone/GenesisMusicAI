@@ -113,6 +113,16 @@ def gmr_fingerprint(g: GMR) -> str:
     return hashlib.sha256(json.dumps(d, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
+def recorded_fingerprint(g: GMR, recorded_params: dict) -> str:
+    """Impressao digital de `g` restrita aos parametros que existiam quando a composicao foi gravada.
+
+    Parametros acrescentados depois (ex.: `rhythm_model` na v0.10) entram com o valor padrao na
+    regeneracao e mudariam a impressao sem mudar a musica; aqui eles nao contam."""
+    h = g.model_copy(deep=True)
+    h.provenance.parameters = {k: v for k, v in h.provenance.parameters.items() if k in recorded_params}
+    return gmr_fingerprint(h)
+
+
 def _bpm_band(bpm: float) -> str:
     return "lento (<80)" if bpm < 80 else "moderado (80-119)" if bpm < 120 else "rapido (>=120)"
 

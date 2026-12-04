@@ -12,7 +12,7 @@ import random
 from engines.counterpoint import florid
 from scientific_core.music_theory.scales import Scale
 
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"  # v0.17.1: nota real da melodia, sonoridade antes do ataque, continuidade entre segmentos
 PER = 2
 
 

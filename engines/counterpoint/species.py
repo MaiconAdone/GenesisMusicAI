@@ -1,4 +1,4 @@
-﻿"""Motor de contraponto: 1a especie (nota contra nota), gerador de cantus firmus,
+"""Motor de contraponto: 1a especie (nota contra nota), gerador de cantus firmus,
 verificador de regras e busca em feixe (beam search) deterministica por seed.
 
 Modos:
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from scientific_core.music_theory.scales import Scale
 
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"  # v0.17.1: nota real da melodia, sonoridade antes do ataque, continuidade entre segmentos
 
 CONSONANT = {0, 3, 4, 7, 8, 9}  # classes intervalares harmonicas consonantes (mod 12)
 PERFECT = {0, 7}
@@ -144,11 +144,14 @@ def beam_counterpoint(cf: list[int], scale: Scale, rng: random.Random, above: bo
                       mode: str = "strict", low: int | None = None, high: int | None = None,
                       chord_pcs: list[tuple[int, ...]] | None = None, beam: int = 24,
                       fixed_first: int | None = None,
-                      avoid_parallels_with: list[list[int | None]] | None = None) -> list[int] | None:
+                      avoid_parallels_with: list[list[int | None]] | None = None,
+                      prev: tuple[int, int | None] | None = None) -> list[int] | None:
     """Busca em feixe: expande cada estado com notas que nao violam regras locais e mantem os
     `beam` melhores por custo (com desempate aleatorio deterministico por seed).
 
     `avoid_parallels_with`: outras vozes (ex.: baixo) com as quais 5as/8as paralelas sao proibidas.
+    `prev`: (nota, baixo) imediatamente anterior ao segmento (segmento contiguo ao anterior): a
+    primeira nota obedece aos saltos permitidos e nao forma 5a/8a paralela com o baixo.
     """
     n = len(cf)
     if low is None or high is None:
@@ -166,6 +169,8 @@ def beam_counterpoint(cf: list[int], scale: Scale, rng: random.Random, above: bo
         for cost, seq in states:
             for m in cands:
                 if fixed_first is not None and i == 0 and m != fixed_first:
+                    continue
+                if i == 0 and not continues_from(prev, m, avoid_parallels_with):
                     continue
                 trial = seq + [m]
                 viol = _local_violations(cf[: i + 1], trial, scale, above, mode, i == n - 1, i, n)
@@ -191,9 +196,33 @@ def beam_counterpoint(cf: list[int], scale: Scale, rng: random.Random, above: bo
     return states[0][1]
 
 
-def _parallel_with_others(cp: list[int], i: int, others: list[list[int | None]]) -> bool:
+def continues_from(prev: tuple[int, int | None] | None, m: int,
+                   others: list[list[int | None]] | None) -> bool:
+    """A primeira nota `m` de um segmento pode seguir a nota anterior `prev` = (nota, baixo)?"""
+    if prev is None:
+        return True
+    p, pb = prev
+    if abs(m - p) not in ALLOWED_LEAPS:
+        return False
+    b0 = others[0][0] if others else None
+    if isinstance(b0, tuple):  # (baixo logo antes do ataque, baixo no ataque)
+        pb, b0 = b0
+    if pb is None or b0 is None or m == p or b0 == pb:
+        return True
+    return not ((p - pb) % 12 == (m - b0) % 12 in PERFECT and (m - p) * (b0 - pb) > 0)
+
+
+def _parallel_with_others(cp: list[int], i: int, others: list[list]) -> bool:
+    """5a/8a paralela entre a sonoridade anterior e a do ataque i com alguma das outras vozes.
+
+    Cada linha traz, por posicao, a nota da outra voz (int/None) ou o par (nota logo antes do
+    ataque, nota no ataque): com o par, a sonoridade anterior e a nota cp[i-1] ainda soando sobre
+    a outra voz imediatamente antes de i (a outra voz pode ter mudado no meio da nota de cp)."""
     for line in others:
-        a, b = line[i - 1], line[i]
+        if isinstance(line[i], tuple):
+            a, b = line[i]
+        else:
+            a, b = line[i - 1], line[i]
         if a is None or b is None or a == b or cp[i] == cp[i - 1]:
             continue
         iv0, iv1 = (cp[i - 1] - a) % 12, (cp[i] - b) % 12

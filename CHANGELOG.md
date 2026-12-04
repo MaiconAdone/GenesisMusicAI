@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.17.1 — 2026-12-04 (correções da auditoria)
+- Contramelodia avaliava a nota errada da melodia: `sounding()` pegava a primeira nota que cobria o
+  instante e, por causa da folga do legato, devolvia a nota anterior em 68 % dos ataques. Novo
+  `core/gmr/timeline.sounding_pitch` (nota de início mais recente ainda soando), usado pelo
+  compositor e pelo Crítico. Consonância real nos ataques fortes antes da correção: 0,58–0,80
+  (documentado como 1,0 desde a v0.4).
+- Paralelas com o baixo medidas com a sonoridade imediatamente anterior ao ataque (o baixo pode
+  mudar no meio de uma nota longa ou ligada); saltos e paralelas verificados também entre segmentos
+  (`species.continues_from`; `prev=` nas buscas de todas as espécies). Motores de contraponto 0.2.0.
+- `tests/scientific/test_counterpoint_independent.py`: verificador escrito sem importar
+  `engines.counterpoint` (60 composições por espécie; detecta erro plantado).
+- Id da composição passa a cobrir todos os parâmetros gravados (antes só título+seed+versão: Ré e
+  Lá com a mesma seed tinham o mesmo id e a memória substituía o registro). `legacy_composition_id`
+  mantém os ids antigos abríveis.
+- `compose.py` não sobrescreve mais a pasta de outra composição com o mesmo slug; a de
+  `a93edef64c6c` (sobrescrita) foi regenerada e conferida pela impressão digital.
+- Studio/API: arquivo `.gmr.json` com id diferente do registro é ignorado (regenera); impressão
+  digital conferida só sobre os parâmetros gravados no registro (`recorded_fingerprint`), o que
+  elimina os 3 falsos "não verificado" causados por parâmetros acrescentados depois.
+- Documentação: ARCHITECTURE (espécies 2–4, A/B cego), README, registro de modelos (v2_small,
+  SHA-256), decision_log (GMR 0.2.0 retroativo). 233 testes.
 ## 0.17.0 — 2026-12-04
 - `engines/counterpoint/fourth.py`: contraponto de 4ª espécie (síncopas). Ataque no tempo fraco
   ligado ao forte; dissonância só como retardo (acima 7-6, 4-3, 9-8; abaixo 2-3) resolvido por grau

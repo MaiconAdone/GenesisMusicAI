@@ -29,12 +29,13 @@ from engines.counterpoint.species import (
     _candidates,
     _leading_tone,
     _parallel_with_others,
+    continues_from,
     harmonic_interval,
     motion,
 )
 from scientific_core.music_theory.scales import Scale
 
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"  # v0.17.1: nota real da melodia, sonoridade antes do ataque, continuidade entre segmentos
 _MOTION_COST = {"contrary": 0.0, "oblique": 0.5, "similar": 1.0, "parallel": 1.2, "static": 2.0}
 
 
@@ -181,7 +182,8 @@ def beam_search(cf: list[int], scale: Scale, rng: random.Random, per: int, above
                 sub: list[list[int]] | None = None, chord_pcs: list[tuple[int, ...]] | None = None,
                 beam: int = 24,
                 avoid_parallels_with: list[list[int | None]] | None = None,
-                checker=None, coster=None) -> list[int] | None:
+                checker=None, coster=None,
+                prev: tuple[int, int | None] | None = None) -> list[int] | None:
     """Busca em feixe nota a nota sobre a linha achatada; desempate aleatorio por seed.
 
     `chord_pcs` e `avoid_parallels_with` sao indexados pela linha achatada. `checker(line, cp, j)`
@@ -216,6 +218,8 @@ def beam_search(cf: list[int], scale: Scale, rng: random.Random, per: int, above
         nxt: list[tuple[float, float, list[int]]] = []
         for cost, seq in states:
             for m in cands:
+                if j == 0 and not continues_from(prev, m, avoid_parallels_with):
+                    continue
                 trial = seq + [m]
                 if checker(line, trial, j):
                     continue

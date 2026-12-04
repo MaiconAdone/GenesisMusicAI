@@ -23,9 +23,14 @@ from core.brain.brain import BRAIN_VERSION, BrainConfig, GenesisBrain
 from core.brain.resources import detect
 from core.evaluation import blind_ab
 from core.gmr.schema import GMR
-from core.memory.store import CRITERIA, DECISIONS, DEFAULT_DB, GenesisMemory, gmr_fingerprint
+from core.memory.store import CRITERIA, DECISIONS, DEFAULT_DB, GenesisMemory, recorded_fingerprint
 from core.reasoning.nl_parser import parse
-from engines.composer.composer import CompositionParams, compose, params_from_dict
+from engines.composer.composer import (
+    CompositionParams,
+    compose,
+    legacy_composition_id,
+    params_from_dict,
+)
 from engines.critic.metrics import evaluate
 from engines.critic.score import score as critic_score
 from engines.notation.musicxml import spelled_progression
@@ -123,19 +128,25 @@ def create_app(db_path: Path = DEFAULT_DB, out_dir: Path = ROOT / "outputs" / "s
         for path in rec["files"].values():
             if str(path).endswith(".gmr.json") and Path(path).is_file():
                 g = GMR.model_validate_json(Path(path).read_text(encoding="utf-8"))
+                if g.id != rec["id"]:  # pasta sobrescrita por outra composicao: regenerar
+                    break
                 if not g.metrics:
                     g.metrics = evaluate(g)
                 cache[g.id] = g
-                return g, {"source": "arquivo", "verified": g.id == rec["id"]}
+                return g, {"source": "arquivo",
+                           "verified": recorded_fingerprint(g, rec["params"]) == rec["gmr_sha256"]}
         try:
-            g = compose(params_from_dict(rec["params"]))
+            p = params_from_dict(rec["params"])
+            g = compose(p)
         except (ValueError, FileNotFoundError, RuntimeError) as exc:
             raise HTTPException(409, f"não foi possível regenerar: {exc}") from exc
+        if g.id != rec["id"] and legacy_composition_id(p) == rec["id"]:
+            g.id = rec["id"]  # registro anterior à v0.17.1 (id calculado pela fórmula antiga)
         if g.id != rec["id"]:
             raise HTTPException(409, "regeneração produziu outro id (ex.: candidato reparado); "
                                      "GMR original não está salvo")
         g.metrics = evaluate(g)
-        verified = gmr_fingerprint(g) == rec["gmr_sha256"]
+        verified = recorded_fingerprint(g, rec["params"]) == rec["gmr_sha256"]
         cache[g.id] = g
         return g, {"source": "regenerado", "verified": verified}
 

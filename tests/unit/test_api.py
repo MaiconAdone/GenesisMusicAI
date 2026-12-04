@@ -73,6 +73,28 @@ def test_reopen_by_regeneration_is_verified(tmp_path):
     assert c.get("/api/compositions/inexistente").status_code == 404
 
 
+def test_overwritten_file_is_not_served_and_old_params_still_verify(tmp_path):
+    """Achados da auditoria de 2026-12-04: (1) se o .gmr.json do registro foi sobrescrito por outra
+    composição, o Studio regenera em vez de servir a peça errada; (2) registros antigos sem os
+    parâmetros acrescentados depois continuam verificáveis."""
+    from engines.critic.metrics import evaluate
+    from engines.synthesis.render import to_json
+    db = tmp_path / "m.db"
+    g = compose(CompositionParams(key="D", scale="minor", seed=42))
+    g.metrics = evaluate(g)
+    for k in ("harmony_model", "rhythm_model", "rhythm_checkpoint", "rhythm_temperature"):
+        del g.provenance.parameters[k]  # como gravado antes da v0.8/v0.10
+    other = compose(CompositionParams(key="D", scale="minor", seed=42, counterpoint=True,
+                                      counterpoint_species=2))
+    path = to_json(other, tmp_path / "shared.gmr.json")
+    GenesisMemory(db).record_composition(g, {"shared.gmr.json": str(path)})
+    c = TestClient(create_app(db_path=db, out_dir=tmp_path / "out", serve_ui=False))
+    d = c.get(f"/api/compositions/{g.id}").json()
+    assert d["gmr"]["id"] == g.id
+    assert d["origin"] == {"source": "regenerado", "verified": True}
+    assert not any(t["role"] == "counterpoint" for t in d["gmr"]["tracks"])
+
+
 def test_compose_from_prompt(client):
     r = client.post("/api/compose", json={"prompt": "uma peça em ré menor, 90 bpm", "seed": 1})
     assert r.status_code == 200, r.text

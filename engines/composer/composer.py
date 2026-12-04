@@ -9,11 +9,13 @@ Deterministico por seed (random.Random isolado).
 from __future__ import annotations
 
 import hashlib
+import json
 import random
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from core.gmr.schema import GMR, ChordEvent, KeyRegion, Note, Provenance, Section, Track, Tuning
+from core.gmr.timeline import sounding_pitch
 from engines.counterpoint import florid as cpt_florid
 from engines.counterpoint import fourth as cpt4
 from engines.counterpoint import second as cpt2
@@ -79,6 +81,35 @@ class CompositionParams:
     rhythm_model: str = "cells"  # "cells" (6 celulas fixas) | "neural" (Genesis Rhythm v2)
     rhythm_checkpoint: str = "checkpoints/rhythm/genesis_rhythm_v2_small_cond.pt"
     rhythm_temperature: float = 1.0
+
+
+def recorded_params(p: CompositionParams) -> dict:
+    """Parametros como gravados na GMR/memoria. `counterpoint_species` == 1 (padrao) e omitido para
+    manter iguais os parametros e impressoes digitais de composicoes anteriores a v0.15."""
+    params = asdict(p)
+    if p.counterpoint_species == 1:
+        del params["counterpoint_species"]
+    return params
+
+
+def composition_id(params: dict) -> str:
+    """Id deterministico sobre TODOS os parametros gravados e a versao do compositor (v0.17.1).
+
+    A formula anterior (`legacy_composition_id`) usava so titulo, seed e modelos: pecas em outra
+    tonalidade, andamento, forma, modulacao ou contramelodia recebiam o mesmo id e a memoria
+    (upsert por id) trocava silenciosamente uma pela outra."""
+    blob = json.dumps(params, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha1(f"{COMPOSER_VERSION}|{blob}".encode()).hexdigest()[:12]
+
+
+def legacy_composition_id(p: CompositionParams) -> str:
+    """Id usado ate a v0.17.0 (registros antigos da memoria continuam com ele)."""
+    tag = "" if p.harmony_model == "heuristic" else f"|{p.harmony_model}"
+    if p.rhythm_model != "cells":
+        tag += f"|rhythm:{p.rhythm_model}"
+    if p.counterpoint and p.counterpoint_species != 1:
+        tag += f"|cp_species:{p.counterpoint_species}"
+    return hashlib.sha1(f"{p.title}|{p.seed}|0.4.0{tag}".encode()).hexdigest()[:12]  # versao de entao
 
 
 def params_from_dict(d: dict) -> CompositionParams:
@@ -262,16 +293,8 @@ def compose(p: CompositionParams) -> GMR:
         bar += spec.bars
 
     key_name = f"{NOTE_NAMES[tonic]} {p.scale}"
-    model_tag = "" if p.harmony_model == "heuristic" else f"|{p.harmony_model}"  # ids antigos estáveis
-    if p.rhythm_model != "cells":
-        model_tag += f"|rhythm:{p.rhythm_model}"
-    if p.counterpoint and p.counterpoint_species != 1:
-        model_tag += f"|cp_species:{p.counterpoint_species}"
-    pid = hashlib.sha1(f"{p.title}|{p.seed}|{COMPOSER_VERSION}{model_tag}".encode()).hexdigest()[:12]
-    params = asdict(p)
-    if p.counterpoint_species == 1:
-        # padrão omitido: parâmetros e impressões digitais (gmr_sha256) de composições antigas iguais
-        del params["counterpoint_species"]
+    params = recorded_params(p)
+    pid = composition_id(params)
     constraints: dict = {"key": key_name, "bpm": p.bpm, "bars": bar}
     if new_scale is not None:
         constraints["modulation"] = f"{NOTE_NAMES[new_scale.tonic]} {new_scale.name}"
@@ -329,10 +352,7 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
         report["species"] = species
 
     def sounding(t: float, notes: list[Note] = melody) -> int | None:
-        for n in notes:
-            if n.start <= t + 1e-9 < n.start + n.duration + 0.06:  # 0.06: folga do legato (0.95)
-                return int(n.pitch)
-        return None
+        return sounding_pitch(notes, t)
 
     def chord_pcs(t: float) -> tuple[int, ...]:
         return next((tuple(c.pitch_classes) for c in chords if c.start <= t < c.start + c.duration), ())
@@ -349,20 +369,25 @@ def _countermelody(p: CompositionParams, melody: list[Note], bass: list[Note], c
             if m is not None:
                 seg.append((t, m))
             elif seg:
+                # segmento colado ao anterior (ex.: fronteira de secao): a 1a nota continua a linha
+                prev = None
+                if out and abs(out[-1].start + out[-1].duration / 0.95 - seg[0][0]) < 1e-6:
+                    prev = (int(out[-1].pitch), None)  # baixo anterior: 1o par da linha do baixo
                 if per > 1:
                     out += _solve_segment_florid(seg, per, step, scale_at(seg[0][0]), chord_pcs, rng,
                                                  low, high, s.tension, report, sounding, bass,
-                                                 syncopated=species == 4)
+                                                 syncopated=species == 4, prev=prev)
                 else:
-                    bass_line = [sounding(tt, bass) for tt, _ in seg]
+                    bass_line = [(sounding(tt - 0.25, bass), sounding(tt, bass)) for tt, _ in seg]
                     out += _solve_segment(seg, scale_at(seg[0][0]), chord_pcs, rng, low, high,
-                                          s.tension, report, bass_line)
+                                          s.tension, report, bass_line, prev=prev)
                 seg = []
             t += step
     return out, report
 
 
-def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_line) -> list[Note]:
+def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_line,
+                   prev=None) -> list[Note]:
     if len(seg) < 2:
         return []
     report["segments"] += 1
@@ -377,7 +402,7 @@ def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_
     for beam, widen in ((24, 0), (96, 0), (400, 7)):  # tentativas progressivamente mais amplas
         cp = cpt.beam_counterpoint(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
                                    high=hi_lim, chord_pcs=pcs, beam=beam,
-                                   avoid_parallels_with=[bass_line])
+                                   avoid_parallels_with=[bass_line], prev=prev)
         if cp is not None:
             break
     if cp is None:
@@ -389,7 +414,7 @@ def _solve_segment(seg, scale, chord_pcs, rng, low, high, tension, report, bass_
 
 
 def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tension, report, sounding,
-                          bass, syncopated: bool = False) -> list[Note]:
+                          bass, syncopated: bool = False, prev=None) -> list[Note]:
     """Especies 2/3/4: `per` posicoes de step/per tempos a partir de cada ponto, exceto o ultimo (que
     dura o ponto inteiro). Na 4a especie (`syncopated`) a nota do tempo forte ligada ao ataque fraco
     anterior vira uma so nota (ligadura)."""
@@ -406,7 +431,7 @@ def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tens
     sub = [[m if (w := sounding(t + k * dt)) is None else w for k in range(1, per)] for t, m in seg[:-1]]
     line = cpt_florid.flatten(cf, per, sub)
     pcs = [chord_pcs(t) for t in times]
-    bass_line = [sounding(t, bass) for t in times]
+    bass_line = [(sounding(t - 0.25, bass), sounding(t, bass)) for t in times]
     hi_lim = min(high, min(line) - 3)
     lo_lim = max(low, max(line) - 24)
     if hi_lim - lo_lim < 7:
@@ -416,11 +441,11 @@ def _solve_segment_florid(seg, per, step, scale, chord_pcs, rng, low, high, tens
         if syncopated:
             cp = cpt4.beam_fourth_species(cf, scale, rng, above=False, mode="free", low=lo_lim - widen,
                                           high=hi_lim, cf_weak=[w[0] for w in sub], chord_pcs=pcs,
-                                          beam=beam, avoid_parallels_with=[bass_line])
+                                          beam=beam, avoid_parallels_with=[bass_line], prev=prev)
         else:
             cp = cpt_florid.beam_search(cf, scale, rng, per, above=False, mode="free",
                                         low=lo_lim - widen, high=hi_lim, sub=sub, chord_pcs=pcs,
-                                        beam=beam, avoid_parallels_with=[bass_line])
+                                        beam=beam, avoid_parallels_with=[bass_line], prev=prev)
         if cp is not None:
             break
     if cp is None:

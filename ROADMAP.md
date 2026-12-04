@@ -42,5 +42,5 @@
     (v0.15.0).
 16. ~~Contraponto de 3ª espécie (4:1, bordaduras e cambiata) na contramelodia.~~ feito (v0.16.0).
 17. ~~Contraponto de 4ª espécie (síncopas: preparação, suspensão e resolução descendente) na contramelodia.~~
-    feito (v0.17.0).
+    feito (v0.17.0). Auditoria e correções da contramelodia/ids/Studio: v0.17.1.
 18. Contraponto de 5ª espécie (florido: mistura das espécies 1–4 com colcheias) na contramelodia.

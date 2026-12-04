@@ -102,6 +102,11 @@ def main() -> int:
     if request:
         slug = "prompt_" + slug
     out = Path(a.out) / slug
+    previous = out / f"{slug}.gmr.json"
+    if previous.is_file() and json.loads(previous.read_text(encoding="utf-8")).get("id") != g.id:
+        # a pasta pertence a outra composicao (ex.: mesmo tom/seed com outro pedido): nao sobrescrever
+        slug = f"{slug}_{g.id}"
+        out = Path(a.out) / slug
     out.mkdir(parents=True, exist_ok=True)
     midi = to_midi(g, out / f"{slug}.mid")
     roundtrip = read_midi_notes(midi)
